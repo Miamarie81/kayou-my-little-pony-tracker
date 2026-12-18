@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7e3ed">
+<title>My KAYOU My Little Pony Master Checklist</title>
+<style>
+:root{--pink:#e8a7c2;--pink2:#fff0f6;--rose:#98516f;--ink:#4d3b46;--line:#efd9e3;--muted:#927b88}
+*{box-sizing:border-box}body{margin:0;background:#fff8fb;color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{text-align:center;padding:25px 15px 20px;background:linear-gradient(135deg,#f9e5ee,#fceff5);border-bottom:1px solid var(--line)}
+h1{font:clamp(25px,6vw,37px) Georgia,serif;color:var(--rose);margin:0}header p{margin:8px 0 0;color:#805e70}
+main{max-width:1050px;margin:20px auto;padding:0 13px 45px}.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:14px;box-shadow:0 5px 18px #8d506b0c}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:var(--pink2);border-radius:12px;padding:11px 5px;text-align:center}.stat b{display:block;font-size:clamp(19px,4vw,26px);color:var(--rose)}.stat span{font-size:11px;color:var(--muted)}
+.bar{height:10px;border-radius:30px;background:#f4e6ed;overflow:hidden;margin-top:12px}.bar div{height:100%;background:var(--pink);width:0;transition:width .2s}
+h2{font:21px Georgia,serif;color:var(--rose);margin:0 0 12px}h3{font-size:15px;color:var(--rose);margin:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap}input,select,button{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);border-radius:10px;padding:10px}input{flex:1;min-width:170px}button{cursor:pointer}button:hover{border-color:var(--pink)}.danger{color:#99516e}
+.small{font-size:12px;line-height:1.55;color:var(--muted)}.group-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 9px}.group-title a{font-size:12px;color:var(--rose);text-decoration:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}.card{border:1px solid var(--line);border-radius:12px;padding:9px;background:#fff;min-height:85px;display:flex;flex-direction:column;gap:6px}.card.owned{background:#fff1f6;border:2px solid #d88eae;padding:8px}.cardtop{display:flex;justify-content:space-between;gap:5px;align-items:center}.card strong{font-size:13px;color:var(--rose)}.tag{font-size:10px;color:#927b88}.card .actions{display:flex;align-items:center;justify-content:space-between;gap:5px}.card button{padding:5px 8px;font-size:11px}.codeinput{width:100%;min-width:0;padding:6px 7px;font-size:11px;border:1px dashed #e3bdcf;background:#fffafd;border-radius:8px}.codehint{font-size:10px;color:var(--muted)}.qty{font-size:12px;color:var(--muted)}
+.collection{border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}.collection summary{list-style:none;cursor:pointer;padding:12px;background:#fffafd;display:flex;justify-content:space-between;gap:10px;align-items:center}.collection summary::-webkit-details-marker{display:none}.collection[open] summary{border-bottom:1px solid var(--line)}.summaryname{font-weight:650;color:var(--rose)}.summarycount{font-size:12px;color:var(--muted);white-space:nowrap}.inside{padding:4px 11px 13px}.empty{text-align:center;padding:25px;color:var(--muted)}
+@media(max-width:500px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head>
+<body>
+<header><h1>♡ My Little Pony Card Vault ♡</h1><p>KAYOU · Master Collection Checklist</p></header>
+<main>
+<section class="panel">
+ <div class="stats">
+  <div class="stat"><b id="owned">0</b><span>Unique cards collected</span></div>
+  <div class="stat"><b id="total">2,909</b><span>Listed card slots</span></div>
+  <div class="stat"><b id="missing">2,909</b><span>Still missing</span></div>
+  <div class="stat"><b id="percent">0%</b><span>Completion</span></div>
+ </div><div class="bar"><div id="progress"></div></div>
+ <p class="small" id="overallNote">Your checklist saves automatically in this browser on this device.</p>
+</section>
+<section class="panel">
+ <h2>Find a card</h2>
+ <div class="controls">
+  <input id="search" type="search" placeholder="Search edition, series, rarity or card code">
+  <select id="status"><option value="all">All cards</option><option value="owned">Collected</option><option value="missing">Missing</option></select>
+  <select id="group"><option value="all">All product groups</option><option>Friendship Eternal</option><option>Trading Card Game</option></select>
+  <select id="searchMode" aria-label="Search field"><option value="all">Search everything</option><option value="code">Card code only</option><option value="rarity">Rarity / slot only</option></select>
+  <select id="rarityFilter" aria-label="Filter by rarity"><option value="all">All rarities</option></select>
+  <button class="danger" id="clear">Reset collection</button>
+ </div>
+ <p class="small">Cards are grouped under their rarity headings within every edition, from highest/featured rarities down through the standard rarities as listed by KAYOU. Use the rarity filter to show only a specific rarity across the collections. Add a printed code to a card's code field to make it searchable.</p>
+</section>
+<section class="panel">
+ <h2>All KAYOU My Little Pony card collections</h2>
+ <p class="small">22 product checklists across Friendship Eternal editions, the Friendships Begin Trading Card Game, and four booster-pack sets.</p>
+ <div id="collections"></div>
+</section>
+<section class="panel">
+ <h2>About this checklist</h2>
+ <p class="small">The total is based on the card-type counts published on the linked KAYOU product pages. Where the website's text view did not expose individual card artwork and printed names, this tracker uses generated rarity-and-slot labels (for example, “SSR · 01”) rather than claiming they are the official printed card names. Use each “Official checklist” link to cross-check the actual card images.</p>
+ <p class="small">Progress is stored locally in this browser. It will not automatically sync between different phones or browsers. Export your checklist regularly if you want a backup.</p>
+ <div class="controls"><button id="export">Export my collection backup</button><label style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px">Import backup <input id="import" type="file" accept="application/json" style="max-width:150px;padding:3px;border:0"></label></div>
+</section>
+<footer class="small" style="text-align:center;padding:12px">Made for your pony collection ♡</footer>
+</main>
+<script>
+const collections=[{"id": "moon4", "name": "Moon Edition · Series 4", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-0m4ou242", "rarities": [["◇ZR", 2], ["SC", 7], ["ZR", 7], ["SGR", 8], ["LSR", 16], ["UR", 16], ["SSR", 26], ["SR", 20], ["HR", 30], ["R", 30]]}, {"id": "moon3", "name": "Moon Edition · Series 3", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-5r09mbdf", "rarities": [["◇ZR", 3], ["SC", 7], ["ZR", 14], ["SGR", 16], ["UR", 18], ["LSR", 32], ["HR", 60], ["SSR", 40], ["SR", 40], ["R", 60]]}, {"id": "moon2", "name": "Moon Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-wusnjcxp", "rarities": [["◇ZR", 1], ["SC", 7], ["ZR", 7], ["SGR", 8], ["LSR", 16], ["UR", 16], ["SSR", 54], ["SR", 20], ["HR", 30], ["R", 30]]}, {"id": "moon1", "name": "Moon Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-7zzyc8zq", "rarities": [["SC", 7], ["SGR", 8], ["LSR", 15], ["UR", 16], ["HR", 36], ["SSR", 54], ["SR", 20], ["R", 30]]}, {"id": "fun4", "name": "Fun Moments Edition · Series 4", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-7nthr0lb", "rarities": [["◇CR", 24], ["CR", 25], ["UGR", 17], ["UR", 26], ["SSR", 30], ["SR", 30], ["R", 55], ["◇N", 40], ["N", 40]]}, {"id": "fun3", "name": "Fun Moments Edition · Series 3", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-rpfua4fi", "rarities": [["◇CR", 12], ["CR", 12], ["UGR", 9], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["N", 20], ["◇N", 20]]}, {"id": "fun2", "name": "Fun Moments Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-bkh5xfg6", "rarities": [["CR", 12], ["UGR", 9], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["◇N", 20], ["N", 20]]}, {"id": "fun1", "name": "Fun Moments Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-uwn0xy7l", "rarities": [["CR", 12], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["◇N", 20], ["N", 20]]}, {"id": "rainbow2", "name": "Rainbow Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-6j45wgxd", "rarities": [["XR", 8], ["USR", 8], ["UR", 19], ["TGR", 8], ["TR", 12], ["FR", 18], ["SSR", 15], ["ST", 20], ["SR", 14], ["R", 30], ["BASE", 18]]}, {"id": "rainbow1", "name": "Rainbow Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-mjrrqnhj", "rarities": [["XR", 7], ["USR", 8], ["UR", 15], ["MTR", 18], ["TGR", 8], ["TR", 12], ["SSR", 15], ["SR", 15], ["FR", 18], ["R", 30]]}, {"id": "star1", "name": "Star Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-nogr2a7b", "rarities": [["◇AR", 9], ["BP", 9], ["OR", 7], ["AR", 9], ["USR", 15], ["UR", 18], ["SCR", 18], ["SSR", 20]]}, {"id": "fb-pinkie", "name": "Friendships Begin · Pinkie Pie", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-thjm5ibc", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-applejack", "name": "Friendships Begin · Applejack", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-ycaguxpv", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-fluttershy", "name": "Friendships Begin · Fluttershy", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-lopk6pq7", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-rainbowdash", "name": "Friendships Begin · Rainbow Dash", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-sg84tlwq", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-rarity", "name": "Friendships Begin · Rarity", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-dqaqwobk", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-twilight", "name": "Friendships Begin · Twilight Sparkle", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-9blxjfqa", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-bonus", "name": "Friendships Begin · Bonus Pack", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-3n0v86wz", "rarities": [["※RR", 6], ["CR", 6], ["GR", 6], ["SR", 6], ["※ER", 12], ["ER", 6], ["C", 9], ["SPR", 10], ["U", 7]]}, {"id": "booster-hearth", "name": "Booster Pack · Hearth's Warming Eve", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-i9q374dz", "rarities": [["CR", 12], ["GR", 12], ["SR", 14], ["U", 18], ["C", 48], ["RR", 6], ["ER", 6], ["SPR", 28], ["※CR", 12], ["※GR", 6], ["※RR", 6], ["※ER", 12], ["※SPR", 11], ["TK", 6]]}, {"id": "booster-nightmare", "name": "Booster Pack · Nightmare Night", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-27z4pa09", "rarities": [["※RR", 6], ["※CR", 12], ["※SPR", 11], ["※ER", 12], ["※GR", 5], ["RR", 6], ["CR", 12], ["GR", 12], ["SR", 14], ["ER", 6], ["SPR", 28], ["U", 18], ["C", 48]]}, {"id": "booster-discord", "name": "Booster Pack · Discord!!!", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-ry03llcx", "rarities": [["CR", 12], ["GR", 12], ["SR", 14], ["U", 18], ["C", 48], ["RR", 6], ["ER", 6], ["SPR", 28], ["CR※", 12], ["GR※", 6], ["RR※", 6], ["ER※", 12], ["SPR※", 11]]}, {"id": "booster-fantasy", "name": "Booster Pack · Fantasy Wonderland", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-2nicsllo", "rarities": [["SPR※", 11], ["ER※", 12], ["RR※", 6], ["GR※", 6], ["CR※", 12], ["SPR", 28], ["ER", 6], ["RR", 6], ["C", 48], ["U", 18], ["SR", 14], ["GR", 12], ["CR", 12]]}];
+const KEY='kayou_mlp_master_tracker_v1';
+let state={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){state={}}
+const total=collections.reduce((s,c)=>s+c.rarities.reduce((a,r)=>a+r[1],0),0);
+const rarityNames=[...new Set(collections.flatMap(c=>c.rarities.map(r=>r[0])))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+const raritySelect=document.getElementById('rarityFilter');
+rarityNames.forEach(r=>{const o=document.createElement('option');o.value=r;o.textContent=r;raritySelect.append(o)});
+document.getElementById('total').textContent=total.toLocaleString();
+function key(c,r,i){return c.id+'|'+r+'|'+String(i+1).padStart(2,'0')}
+function qty(k){return Math.max(0,Number(state[k]||0))}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function renderStats(){
+ let owned=0,duplicates=0;
+ collections.forEach(c=>c.rarities.forEach(([r,n])=>{for(let i=0;i<n;i++){let q=qty(key(c,r,i));if(q>0)owned++;if(q>1)duplicates+=q-1}}));
+ document.getElementById('owned').textContent=owned.toLocaleString();
+ document.getElementById('missing').textContent=(total-owned).toLocaleString();
+ document.getElementById('percent').textContent=(owned/total*100).toFixed(1)+'%';
+ document.getElementById('progress').style.width=(owned/total*100)+'%';
+ document.getElementById('overallNote').textContent=duplicates?`You have ${duplicates} duplicate card(s) recorded. Your progress counts unique cards.`:'Your checklist saves automatically in this browser on this device.';
+}
+function render(){
+ renderStats();const root=document.getElementById('collections');root.innerHTML='';
+ const q=document.getElementById('search').value.trim().toLowerCase(),status=document.getElementById('status').value,group=document.getElementById('group').value,searchMode=document.getElementById('searchMode').value,rarityFilter=document.getElementById('rarityFilter').value;
+ let any=false;
+ collections.filter(c=>group==='all'||c.group===group).forEach(c=>{
+  let allCards=[];c.rarities.forEach(([r,n])=>{for(let i=0;i<n;i++)allCards.push({r,i,k:key(c,r,i)})});
+  const visible=allCards.filter(x=>{
+   const own=qty(x.k)>0;
+   if(rarityFilter!=='all'&&x.r!==rarityFilter)return false;
+   const matchesStatus=status==='all'||(status==='owned'&&own)||(status==='missing'&&!own);
+   const printedCode=String(state[x.k+'|code']||'').toLowerCase();
+   const generalHay=(c.name+' '+c.group+' '+x.r+' '+x.k).toLowerCase();
+   const codeMatch=printedCode.includes(q);
+   const otherMatch=generalHay.includes(q);
+   const queryMatch=!q||(searchMode==='code'?codeMatch:(searchMode==='rarity'?otherMatch:(otherMatch||codeMatch)));
+   return matchesStatus&&queryMatch;
+  });
+  if(!visible.length)return;any=true;
+  const ownedCount=allCards.filter(x=>qty(x.k)>0).length;
+  const details=document.createElement('details');details.className='collection';
+  if(q||status!=='all')details.open=true;
+  const summary=document.createElement('summary');
+  const name=document.createElement('span');name.className='summaryname';name.textContent=c.name;
+  const count=document.createElement('span');count.className='summarycount';count.textContent=ownedCount+' / '+allCards.length+' collected';
+  summary.append(name,count);details.append(summary);
+  const inside=document.createElement('div');inside.className='inside';
+  const gh=document.createElement('div');gh.className='group-title';
+  const link=document.createElement('a');link.href=c.url;link.target='_blank';link.rel='noopener';link.textContent='Official checklist ↗';
+  const info=document.createElement('span');info.className='small';info.textContent=c.group;gh.append(info,link);inside.append(gh);
+  const grid=document.createElement('div');grid.className='grid';
+  visible.forEach(x=>{
+   const n=qty(x.k),card=document.createElement('div');card.className='card'+(n?' owned':'');
+   const top=document.createElement('div');top.className='cardtop';
+   const strong=document.createElement('strong');strong.textContent=x.r+' · '+String(x.i+1).padStart(2,'0');
+   const tag=document.createElement('span');tag.className='tag';tag.textContent=n?'✓ HAVE':'MISSING';top.append(strong,tag);
+   const codeInput=document.createElement('input');codeInput.className='codeinput';codeInput.type='text';codeInput.placeholder='Printed card code (add here)';codeInput.value=String(state[x.k+'|code']||'');codeInput.setAttribute('aria-label','Printed card code for '+c.name+' '+x.r+' '+(x.i+1));
+   codeInput.addEventListener('change',()=>{const value=codeInput.value.trim();if(value)state[x.k+'|code']=value;else delete state[x.k+'|code'];localStorage.setItem(KEY,JSON.stringify(state));render()});
+   const hint=document.createElement('span');hint.className='codehint';hint.textContent=state[x.k+'|code']?'Saved code: '+state[x.k+'|code']:'Enter the code printed on this card';
+   const actions=document.createElement('div');actions.className='actions';
+   const minus=document.createElement('button');minus.textContent='−';minus.disabled=n===0;minus.setAttribute('aria-label','Remove one copy');
+   const amount=document.createElement('span');amount.className='qty';amount.textContent=n?'Copies: '+n:'Not collected';
+   const plus=document.createElement('button');plus.textContent=n?'＋':'Collected';plus.setAttribute('aria-label','Add one copy');
+   minus.addEventListener('click',()=>{state[x.k]=Math.max(0,n-1);if(!state[x.k])delete state[x.k];save()});
+   plus.addEventListener('click',()=>{state[x.k]=n+1;save()});
+   actions.append(minus,amount,plus);card.append(top,codeInput,hint,actions);grid.append(card);
+  });
+  inside.append(grid);details.append(inside);root.append(details);
+ });
+ if(!any){const e=document.createElement('div');e.className='empty';e.textContent='No cards match those filters.';root.append(e)}
+}
+['search','status','group','searchMode','rarityFilter'].forEach(id=>document.getElementById(id).addEventListener(id==='search'?'input':'change',render));
+document.getElementById('clear').addEventListener('click',()=>{if(confirm('Reset every collected card and duplicate count?')){state={};save()}});
+document.getElementById('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:1,collection:'KAYOU My Little Pony',saved:state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-kayou-mlp-collection.json';a.click();URL.revokeObjectURL(a.href)});
+document.getElementById('import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());const incoming=obj.saved||obj;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error();if(confirm('Import this backup? It will replace the current checklist.')){state=incoming;save()}}catch(err){alert('That backup file could not be read.')}e.target.value=''});
+render();
+</script></body></html>
