@@ -31,14 +31,15 @@ h2{font:21px Georgia,serif;color:var(--rose);margin:0 0 12px}h3{font-size:15px;c
 <section class="panel">
  <h2>Find a card</h2>
  <div class="controls">
-  <input id="search" type="search" placeholder="Search edition, series, rarity or card code">
-  <select id="status"><option value="all">All cards</option><option value="owned">Collected</option><option value="missing">Missing</option></select>
+  <input id="search" type="search" placeholder="Enter card name, rarity or printed card code">
+  <button id="searchButton">Search cards</button>
+  <select id="status"><option value="all">All cards</option><option value="owned">Collected</option><option value="missing">Missing</option><option value="wishlist">Wishlist</option></select>
   <select id="group"><option value="all">All product groups</option><option>Friendship Eternal</option><option>Trading Card Game</option></select>
   <select id="searchMode" aria-label="Search field"><option value="all">Search everything</option><option value="code">Card code only</option><option value="rarity">Rarity / slot only</option></select>
   <select id="rarityFilter" aria-label="Filter by rarity"><option value="all">All rarities</option></select>
   <button class="danger" id="clear">Reset collection</button>
  </div>
- <p class="small">Cards are grouped under their rarity headings within every edition, from highest/featured rarities down through the standard rarities as listed by KAYOU. Use the rarity filter to show only a specific rarity across the collections. Add a printed code to a card's code field to make it searchable.</p>
+ <p class="small">Type a card code or rarity, then press Search cards (or Enter). Search results let you add a card to your collection or wishlist. Use the filters to narrow the results.</p>
 </section>
 <section class="panel">
  <h2>All KAYOU My Little Pony card collections</h2>
@@ -81,9 +82,9 @@ function render(){
  collections.filter(c=>group==='all'||c.group===group).forEach(c=>{
   let allCards=[];c.rarities.forEach(([r,n])=>{for(let i=0;i<n;i++)allCards.push({r,i,k:key(c,r,i)})});
   const visible=allCards.filter(x=>{
-   const own=qty(x.k)>0;
+   const own=qty(x.k)>0, wished=!!state[x.k+'|wish'];
    if(rarityFilter!=='all'&&x.r!==rarityFilter)return false;
-   const matchesStatus=status==='all'||(status==='owned'&&own)||(status==='missing'&&!own);
+   const matchesStatus=status==='all'||(status==='owned'&&own)||(status==='missing'&&!own)||(status==='wishlist'&&wished);
    const printedCode=String(state[x.k+'|code']||'').toLowerCase();
    const generalHay=(c.name+' '+c.group+' '+x.r+' '+x.k).toLowerCase();
    const codeMatch=printedCode.includes(q);
@@ -105,7 +106,7 @@ function render(){
   const info=document.createElement('span');info.className='small';info.textContent=c.group;gh.append(info,link);inside.append(gh);
   const grid=document.createElement('div');grid.className='grid';
   visible.forEach(x=>{
-   const n=qty(x.k),card=document.createElement('div');card.className='card'+(n?' owned':'');
+   const n=qty(x.k),wished=!!state[x.k+'|wish'],card=document.createElement('div');card.className='card'+(n?' owned':'');
    const top=document.createElement('div');top.className='cardtop';
    const strong=document.createElement('strong');strong.textContent=x.r+' · '+String(x.i+1).padStart(2,'0');
    const tag=document.createElement('span');tag.className='tag';tag.textContent=n?'✓ HAVE':'MISSING';top.append(strong,tag);
@@ -115,16 +116,20 @@ function render(){
    const actions=document.createElement('div');actions.className='actions';
    const minus=document.createElement('button');minus.textContent='−';minus.disabled=n===0;minus.setAttribute('aria-label','Remove one copy');
    const amount=document.createElement('span');amount.className='qty';amount.textContent=n?'Copies: '+n:'Not collected';
-   const plus=document.createElement('button');plus.textContent=n?'＋':'Collected';plus.setAttribute('aria-label','Add one copy');
+   const plus=document.createElement('button');plus.textContent=n?'＋ Add copy':'Add to collection';plus.setAttribute('aria-label','Add card to collection');
+   const wish=document.createElement('button');wish.textContent=wished?'♥ Wishlisted':'♡ Add to wishlist';wish.setAttribute('aria-label',wished?'Remove from wishlist':'Add to wishlist');
+   wish.addEventListener('click',()=>{if(state[x.k+'|wish'])delete state[x.k+'|wish'];else state[x.k+'|wish']=true;save()});
    minus.addEventListener('click',()=>{state[x.k]=Math.max(0,n-1);if(!state[x.k])delete state[x.k];save()});
    plus.addEventListener('click',()=>{state[x.k]=n+1;save()});
-   actions.append(minus,amount,plus);card.append(top,codeInput,hint,actions);grid.append(card);
+   actions.append(minus,amount,plus);card.append(top,codeInput,hint,actions,wish);grid.append(card);
   });
   inside.append(grid);details.append(inside);root.append(details);
  });
  if(!any){const e=document.createElement('div');e.className='empty';e.textContent='No cards match those filters.';root.append(e)}
 }
-['search','status','group','searchMode','rarityFilter'].forEach(id=>document.getElementById(id).addEventListener(id==='search'?'input':'change',render));
+['status','group','searchMode','rarityFilter'].forEach(id=>document.getElementById(id).addEventListener('change',render));
+document.getElementById('searchButton').addEventListener('click',render);
+document.getElementById('search').addEventListener('keydown',e=>{if(e.key==='Enter')render()});
 document.getElementById('clear').addEventListener('click',()=>{if(confirm('Reset every collected card and duplicate count?')){state={};save()}});
 document.getElementById('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:1,collection:'KAYOU My Little Pony',saved:state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-kayou-mlp-collection.json';a.click();URL.revokeObjectURL(a.href)});
 document.getElementById('import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());const incoming=obj.saved||obj;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error();if(confirm('Import this backup? It will replace the current checklist.')){state=incoming;save()}}catch(err){alert('That backup file could not be read.')}e.target.value=''});
