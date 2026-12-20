@@ -469,7 +469,7 @@ let scanExactCode='';
 function jumpToCode(code,exact=false){legacyMode=false;navigate('browse',{keepFilters:false});byId('search').value=code;selectedSearch=code;scanExactCode=exact?code:'';renderLibrary()}
 function showScanMatches(results,text,complete=true){
  const list=[...results.values()].sort((a,b)=>a.score-b.score||b.hits-a.hits||b.key.length-a.key.length||a.code.localeCompare(b.code));
- const best=list[0],wrap=byId('scanMatches');wrap.replaceChildren();wrap.hidden=false;
+ const best=list[0],wrap=byId('scanMatches');wrap.replaceChildren();wrap.hidden=false;byId('rawScanText').textContent=String(text||'').trim().slice(0,1800)||'No readable text was detected.';byId('rawScanDetails').hidden=!complete;
  if(best){
   const matches=list.filter(x=>x.score<=best.score+.85).slice(0,8);
   const exact=best.score<.15;
@@ -507,9 +507,10 @@ function improveImage(source,region,style){
  for(let i=0,p=0;i<n;i++,p+=4){const v=Math.round(.299*a[p]+.587*a[p+1]+.114*a[p+2]);g[i]=v;hist[v]++}
  let lo=0,hi=255,acc=0;while(lo<254&&acc<n*.025)acc+=hist[lo++];acc=0;while(hi>1&&acc<n*.025)acc+=hist[hi--];lo=Math.max(0,lo-1);hi=Math.min(255,hi+1);if(hi-lo<55){lo=0;hi=255}
  const span=hi-lo||255,W=c.width,H=c.height;
+ let threshold=128;if(style==='binary'){let total=0;for(let i=0;i<256;i++)total+=i*hist[i];let sum=0,w0=0,best=-1;for(let i=0;i<256;i++){w0+=hist[i];if(!w0||w0===n)continue;sum+=i*hist[i];const between=w0*(n-w0)*Math.pow(sum/w0-(total-sum)/(n-w0),2);if(between>best){best=between;threshold=i}}}
  // Local sharpening brings out faint printing, and optional inversion helps foil/white type.
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,v=g[i];if(x>0&&x<W-1&&y>0&&y<H-1)v=Math.max(0,Math.min(255,Math.round(v*2-(g[i-1]+g[i+1]+g[i-W]+g[i+W])*.25)));
- v=Math.max(0,Math.min(255,(v-lo)*255/span));
+ if(style==='binary')v=v<threshold?0:255;else v=Math.max(0,Math.min(255,(v-lo)*255/span));
  if(style==='invert')v=255-v;else if(style==='high')v=Math.max(0,Math.min(255,(v-128)*1.55+128));
  const p=i*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}
  ctx.putImageData(im,0,0);return c
@@ -518,19 +519,20 @@ function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan')
 function updatePreview(c){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}byId('scanPreview').src=c.toDataURL('image/jpeg',.8);byId('scanPreview').hidden=false}
 async function runScan(){
  if(!scanSource||scanActive)return;if(!catalog){byId('scanStatus').textContent='Wait for the card catalog to finish loading, then retry.';return}
- const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('scanStatus').textContent='Loading text recognition…';byId('scanCode').value='';
+ const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanStatus').textContent='Loading text recognition…';byId('scanCode').value='';
  const region=byId('scanRegion').value,results=new Map();let allText='',ownWorker=null,oriented;
  try{
   oriented=orientImage(scanSource,scanRotation);updatePreview(oriented);await loadOCR();if(token!==scanToken)return;
   ownWorker=await window.Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',logger:m=>{if(token!==scanToken)return;if(m.status==='recognizing text')byId('scanStatus').textContent='Reading card code… '+Math.round(m.progress*100)+'%';else if(m.status==='loading language traineddata')byId('scanStatus').textContent='Downloading recognition model…'}});
   if(token!==scanToken){await ownWorker.terminate();ownWorker=null;return}worker=ownWorker;
-  const plan=region==='auto'?[['full','contrast','11',false],['bottom','high','6',true],['top','high','6',true],['full','invert','11',false],['center','contrast','11',true],['full','original','11',true]]:[[region,'contrast','11',false],[region,'high','6',true],[region,'invert','11',true],[region,'original','7',true]];
+  const firstMode=oriented.width/oriented.height>1.85?'7':'11';
+  const plan=region==='auto'?[['full','raw',firstMode,false],['full','contrast','11',false],['full','binary',firstMode,false],['bottom','high','6',true],['top','high','6',true],['center','contrast','11',false],['full','invert','11',false]]:[[region,'original','7',false],[region,'contrast','11',false],[region,'binary','7',false],[region,'high','6',true],[region,'invert','11',false]];
   for(let i=0;i<plan.length;i++){
    if(token!==scanToken)return;
    const [part,style,psm,whitelist]=plan[i];byId('scanStatus').textContent='Reading photo · pass '+(i+1)+' of '+plan.length;
-   const canvas=improveImage(oriented,part,style);await ownWorker.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:whitelist?'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-◇※ ':''});
-   const result=await ownWorker.recognize(canvas);canvas.width=canvas.height=1;if(token!==scanToken)return;
-   const s=result?.data?.text||'';allText+=s+'\n';for(const r of getMatcher().find(s)){
+   const canvas=style==='raw'?oriented:improveImage(oriented,part,style);const encoded=canvas.toDataURL('image/png');if(canvas!==oriented)canvas.width=canvas.height=1;await ownWorker.setParameters({tessedit_pageseg_mode:psm,user_defined_dpi:'300',tessedit_char_whitelist:whitelist?'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789- ':''});
+   const result=await ownWorker.recognize(encoded,{}, {text:true,blocks:true});if(token!==scanToken)return;
+   const s=result?.data?.text||result?.data?.blocks?.map(b=>b.text||'').join('\n')||'';allText+=s+'\n';for(const r of getMatcher().find(s)){
     const prior=results.get(r.code);results.set(r.code,{...r,score:Math.min(r.score,prior?.score??Infinity),hits:(prior?.hits||0)+1});
    }
    if(results.size){showScanMatches(results,allText,false);const sorted=[...results.values()].sort((a,b)=>a.score-b.score||b.hits-a.hits);
