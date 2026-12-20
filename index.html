@@ -1,316 +1,83 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7e3ed">
-<title>My KAYOU My Little Pony Master Checklist</title>
-<style>
-:root{--pink:#e8a7c2;--pink2:#fff0f6;--rose:#98516f;--ink:#4d3b46;--line:#efd9e3;--muted:#927b88}
-*{box-sizing:border-box}body{margin:0;background:#fff8fb;color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
-header{text-align:center;padding:25px 15px 20px;background:linear-gradient(135deg,#f9e5ee,#fceff5);border-bottom:1px solid var(--line)}
-h1{font:clamp(25px,6vw,37px) Georgia,serif;color:var(--rose);margin:0}header p{margin:8px 0 0;color:#805e70}
-main{max-width:1050px;margin:20px auto;padding:0 13px 45px}.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:14px;box-shadow:0 5px 18px #8d506b0c}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:var(--pink2);border-radius:12px;padding:11px 5px;text-align:center}.stat b{display:block;font-size:clamp(19px,4vw,26px);color:var(--rose)}.stat span{font-size:11px;color:var(--muted)}
-.bar{height:10px;border-radius:30px;background:#f4e6ed;overflow:hidden;margin-top:12px}.bar div{height:100%;background:var(--pink);width:0;transition:width .2s}
-h2{font:21px Georgia,serif;color:var(--rose);margin:0 0 12px}h3{font-size:15px;color:var(--rose);margin:0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}input,select,button{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);border-radius:10px;padding:10px}input{flex:1;min-width:170px}button{cursor:pointer}button:hover{border-color:var(--pink)}.danger{color:#99516e}
-.small{font-size:12px;line-height:1.55;color:var(--muted)}.group-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 9px}.group-title a{font-size:12px;color:var(--rose);text-decoration:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}.card{border:1px solid var(--line);border-radius:12px;padding:9px;background:#fff;min-height:85px;display:flex;flex-direction:column;gap:6px}.card.owned{background:#fff1f6;border:2px solid #d88eae;padding:8px}.cardtop{display:flex;justify-content:space-between;gap:5px;align-items:center}.card strong{font-size:13px;color:var(--rose)}.tag{font-size:10px;color:#927b88}.card .actions{display:flex;align-items:center;justify-content:space-between;gap:5px}.card button{padding:5px 8px;font-size:11px}.codeinput{width:100%;min-width:0;padding:6px 7px;font-size:11px;border:1px dashed #e3bdcf;background:#fffafd;border-radius:8px}.codehint{font-size:10px;color:var(--muted)}.qty{font-size:12px;color:var(--muted)}
-.collection{border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}.collection summary{list-style:none;cursor:pointer;padding:12px;background:#fffafd;display:flex;justify-content:space-between;gap:10px;align-items:center}.collection summary::-webkit-details-marker{display:none}.collection[open] summary{border-bottom:1px solid var(--line)}.summaryname{font-weight:650;color:var(--rose)}.summarycount{font-size:12px;color:var(--muted);white-space:nowrap}.inside{padding:4px 11px 13px}.empty{text-align:center;padding:25px;color:var(--muted)}
-@media(max-width:500px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
-[hidden]{display:none!important}
-.card-art{display:flex;aspect-ratio:3/4;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(155deg,#fff6fa,#f3e7ef);border:1px solid var(--line);border-radius:9px;text-decoration:none}
-.card-art img{width:100%;height:100%;object-fit:contain;display:block}
-.art-fallback{display:flex;align-items:center;justify-content:center;padding:12px;font-size:12px;text-align:center;color:var(--rose)}
-.card-name{font-size:13px;font-weight:700;line-height:1.35;color:var(--rose);overflow-wrap:anywhere}
-.printed-code{font-size:11px;color:var(--ink);overflow-wrap:anywhere}
-.card button{min-height:32px}.actions .qty{flex:1;text-align:center}
-.card .source-link{font-size:11px;color:var(--rose);align-self:flex-start}
-.catalog-message{background:#fff8fb;border:1px solid var(--line);padding:9px 12px;border-radius:10px;line-height:1.45}
-.catalog-message a,.small a{color:var(--rose)}
-button.primary{background:var(--rose);color:#fff;border-color:var(--rose)}
-button[aria-pressed=true]{background:#ffe4ef;border-color:#dfa5be}
-.card.legacy-linked{opacity:.8}
-.view-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 15px}
-.view-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;font-weight:650;color:var(--rose);padding:10px 5px;box-shadow:0 2px 8px #8d506b0a}
-.view-nav button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:white}
-.view-nav button .view-count{font-weight:500;font-size:11px;opacity:.85}
-.view-intro{margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.5}
-@media(max-width:390px){.view-nav{gap:5px}.view-nav button{font-size:13px}}
-
-</style></head>
-<body>
-<header><h1>♡ My Little Pony Card Vault ♡</h1><p>KAYOU · Master Collection Checklist</p></header>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8dce8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Pony Card Vault</title><link rel="stylesheet" href="vault-v3.css">
+</head><body>
+<header class="app-header"><div class="brand"><div class="brandmark"><span>♡</span></div><div><h1>Pony Card Vault</h1><p>KAYOU collection tracker</p></div></div><button class="pill icon-button" id="themeToggle" aria-label="Toggle light or dark mode">☾</button></header>
 <main>
-<section class="panel">
- <div class="stats">
-  <div class="stat"><b id="owned">0</b><span>Unique cards collected</span></div>
-  <div class="stat"><b id="total">2,909</b><span>Listed cards</span></div>
-  <div class="stat"><b id="missing">2,909</b><span>Still missing</span></div>
-  <div class="stat"><b id="percent">0%</b><span>Completion</span></div>
- </div><div class="bar"><div id="progress"></div></div>
- <p class="small" id="overallNote">Your checklist saves automatically in this browser on this device.</p>
+<div id="toast" class="toast" role="status" hidden></div>
+<section id="homePage" class="page">
+ <div class="hero"><div><p class="eyebrow">YOUR COLLECTION</p><h2 id="greeting">Welcome to your vault ♡</h2><p id="homeMessage">Let's find the next card for your collection.</p><div class="hero-buttons"><button class="primary" data-view="collection">My collection</button><button class="secondary" data-view="scan">Scan a card</button></div></div><div class="hero-card" aria-hidden="true"><div class="hero-card-inner">♡<span>✦</span></div></div></div>
+ <div class="stats" id="homeStats"></div>
+ <section class="panel"><div class="section-header"><h2>Collection progress</h2><button class="text-button" data-view="stats">View statistics →</button></div><div class="progressbar"><div id="homeBar"></div></div><p id="homeProgress" class="muted"></p><div id="homeSeries" class="series-progress"></div></section>
+ <section class="panel"><h2>Quick access</h2><div class="quick-grid">
+ <button data-view="binder"><span class="quick-symbol">▤</span>Virtual binder</button><button data-view="duplicates"><span class="quick-symbol">▣</span>Duplicates</button><button data-view="wishlist"><span class="quick-symbol">♡</span>Wishlist</button><button data-view="stats"><span class="quick-symbol">▥</span>Recaps</button><button data-view="scan"><span class="quick-symbol">◎</span>Scan a card</button><button data-view="settings"><span class="quick-symbol">⚙</span>Settings</button>
+ </div></section>
+ <section class="panel" id="recentPanel"><div class="section-header"><h2>Recently collected</h2><button class="text-button" data-view="collection">View all →</button></div><div id="recentCards" class="recent-grid"></div></section>
+ <section class="panel cloud-prompt" id="cloudPrompt"><div><h2>Keep your vault with you</h2><p class="muted" id="homeSyncStatus">Sign in to sync your collection securely across devices.</p></div><button class="secondary" data-view="account">Account & sync</button></section>
 </section>
-<nav class="view-nav" aria-label="Card views">
- <button type="button" id="browseView" aria-pressed="true">Browse Cards<span class="view-count" id="browseCount">2,909 listed</span></button>
- <button type="button" id="collectionView" aria-pressed="false">My Collection<span class="view-count" id="collectionCount">0 collected</span></button>
- <button type="button" id="wishlistView" aria-pressed="false">My Wishlist<span class="view-count" id="wishlistCount">0 saved</span></button>
-</nav>
-<section class="panel">
- <h2 id="findHeading">Find a card</h2>
- <div class="controls">
-  <input id="search" type="search" placeholder="Enter card name, rarity or printed card code">
-  <button class="primary" id="searchButton">Search cards</button>
-  <select id="status"><option value="all">All cards</option><option value="owned">Collected</option><option value="missing">Missing</option><option value="wishlist">Wishlist</option></select>
-  <select id="group"><option value="all">All product groups</option><option>Friendship Eternal</option><option>Trading Card Game</option></select>
-  <select id="searchMode" aria-label="Search field"><option value="all">Search everything</option><option value="code">Card code only</option><option value="rarity">Rarity / slot only</option></select>
-  <select id="rarityFilter" aria-label="Filter by rarity"><option value="all">All rarities</option></select>
-  <select id="raritySort" aria-label="Sort by rarity"><option value="default">Sort: Default order</option><option value="high">Rarity: High to low</option><option value="low">Rarity: Low to high</option></select>
-  <button class="danger" id="clear">Reset collection</button>
- </div>
- <p class="small" id="findDescription">Search by card name, printed card code or rarity. Add a matching card to your collection or wishlist.</p>
- <p class="small" id="sortHint" hidden>Rarity sorting applies within each series. Different editions use different rarity tiers.</p>
+<section id="libraryPage" class="page" hidden>
+  <div class="page-title"><div><p class="eyebrow" id="libraryKicker">CARD LIBRARY</p><h2 id="libraryTitle">Browse cards</h2><p id="libraryIntro" class="muted"></p></div><button class="icon-button" data-view="scan" aria-label="Scan card">◎</button></div><div class="button-row" id="collectionShortcuts" hidden><button class="secondary" data-view="collection">Collection</button><button class="secondary" data-view="binder">Binder</button><button class="secondary" data-view="duplicates">Duplicates</button></div>
+  <div class="panel filter-panel">
+    <div class="search-row"><input type="search" id="search" placeholder="Search name or printed code" aria-label="Search cards"><button class="primary" id="searchButton">Search</button></div>
+    <div class="filters">
+      <label>Edition<select id="editionFilter"><option value="all">All editions</option></select></label>
+      <label>Series<select id="seriesFilter"><option value="all">All series</option></select></label>
+      <label>Rarity<select id="rarityFilter"><option value="all">All rarities</option></select></label>
+      <label>Sort<select id="raritySort"><option value="default">Original order</option><option value="high">Rarity: high to low</option><option value="low">Rarity: low to high</option><option value="recent">Recently collected</option><option value="name">Card name A–Z</option></select></label>
+      <label>Character / title<input type="search" list="characterOptions" id="characterFilter" placeholder="Any character"><datalist id="characterOptions"></datalist></label>
+      <label id="categoryFilterWrap" hidden>Category<select id="categoryFilter"><option value="all">All categories</option></select></label>
+      <label id="statusWrap">Show<select id="statusFilter"><option value="all">All cards</option><option value="owned">Collected</option><option value="missing">Missing</option><option value="wishlist">Wishlisted</option></select></label>
+    </div>
+    <div class="filter-foot"><span id="resultCount" class="muted" role="status"></span><button class="text-button" id="clearFilters">Clear filters</button></div>
+  </div>
+  <p class="notice" id="catalogMessage" role="status">Loading card catalog…</p>
+  <div id="legacyControls" class="panel small-panel" hidden><p class="muted" id="legacySummary"></p><button class="secondary" id="legacyToggle">Review older checklist</button></div>
+  <div id="binderControls" class="binder-controls" hidden><button id="binderPrev" class="secondary">‹ Previous</button><span id="binderPageText"></span><button class="secondary" id="binderNext">Next ›</button></div>
+  <div id="collections"></div>
 </section>
-<section class="panel">
- <h2 id="cardsHeading">All KAYOU My Little Pony card collections</h2>
- <p id="viewIntro" class="view-intro">Browse 22 collections across Friendship Eternal and the Trading Card Game.</p>
- <p id="catalogMessage" class="small catalog-message" role="status">Loading verified card catalog…</p><div id="legacyControls" class="controls" hidden><button id="legacyToggle" aria-pressed="false">Review previous checklist</button><span id="legacySummary" class="small"></span></div><div id="collections"></div>
+<section id="scanPage" class="page" hidden>
+ <div class="page-title"><div><p class="eyebrow">FIND A CARD</p><h2>Scan a card code</h2><p class="muted">Take a clear photo of the printed code on your card.</p></div></div>
+ <section class="panel scan-panel"><div class="scanner-frame"><div class="scanner-corners">◎</div><p id="scanStatus" role="status">Position the printed code in the photo.</p><img id="scanPreview" hidden alt="Card code scan preview"></div>
+ <div class="scan-buttons"><label class="primary button-label">Take a photo<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden></label><label class="secondary button-label">Choose a photo<input id="photoInput" type="file" accept="image/*" hidden></label></div>
+ <p class="muted">Text recognition runs in your browser. The photo isn't uploaded to Card Vault. Keep the code sharp, close up, and well lit.</p>
+ <label>Recognized or manually entered code<input type="text" id="scanCode" placeholder="e.g. MLPME04-R-001L1" autocomplete="off" spellcheck="false"></label>
+ <div class="button-row"><button class="primary" id="scanFind">Find this card</button><button class="secondary" id="scanCancel" hidden>Cancel scan</button></div><div id="scanMatches" class="notice" hidden></div>
+ </section>
 </section>
-<section class="panel">
- <h2>About this checklist</h2>
- <p class="small">Card names, printed codes and artwork references: <a href="https://data.mlpmerch.com/kayou-cards/" target="_blank" rel="noopener">MLP Merch Kayou Card Database</a> (source lists its work under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>). This noncommercial tracker links to source-hosted thumbnails; the original card artwork belongs to its respective rights holders, including Hasbro and KAYOU. Open any verified card’s source page for full artwork and details.</p>
- <p class="small">Progress is stored locally in this browser. It will not automatically sync between different phones or browsers. Export your checklist regularly if you want a backup.</p>
- <div class="controls"><button id="export">Export my collection backup</button><label style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px">Import backup <input id="import" type="file" accept="application/json" style="max-width:150px;padding:3px;border:0"></label></div>
+<section id="statsPage" class="page" hidden>
+ <div class="page-title"><div><p class="eyebrow">YOUR VAULT</p><h2>Collection statistics</h2><p class="muted" id="statsIntro">Track how your collection is growing.</p></div><button class="secondary" id="shareStats">Share summary</button></div>
+ <div class="stats" id="statsCards"></div>
+ <section class="panel"><h2>Progress by series</h2><div id="seriesProgress" class="series-progress"></div></section>
+ <section class="panel"><h2>Rarity breakdown</h2><div id="rarityProgress" class="series-progress"></div></section>
+ <section class="panel"><h2>Collection recaps</h2><div class="filters two"><label>Period<select id="recapMode"><option value="month">Monthly</option><option value="year">Yearly</option></select></label><label>Choose date<input id="recapDate" type="month"></label></div><div id="recapCards" class="mini-stats"></div><p id="recapNote" class="muted"></p><div id="recapSeries" class="series-progress"></div></section>
 </section>
-<footer class="small" style="text-align:center;padding:12px">Made for your pony collection ♡</footer>
+<section id="settingsPage" class="page" hidden>
+ <div class="page-title"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Vault settings</h2></div></div><button class="secondary" data-view="account">Account &amp; cloud sync</button>
+ <section class="panel"><h2>Personalize</h2><label>Nickname (optional)<input id="nickname" maxlength="30" placeholder="Collector nickname"></label><button class="primary" id="saveNickname">Save nickname</button><h3>Appearance</h3><div class="theme-buttons"><button class="secondary" id="lightMode">☀ Light</button><button class="secondary" id="darkMode">☾ Dark</button><button class="secondary" id="systemMode">System</button></div>
+ <h3>Color palette</h3><div class="swatches" id="themeSwatches"></div><label>Custom accent <input type="color" id="customColor" value="#b85c88"></label><button class="secondary" id="customTheme">Apply custom color</button></section>
+ <section class="panel"><h2>Custom collection categories</h2><p class="muted">Create labels such as "Favorites", "Display binder" or "Trade duplicates" and assign your cards to them.</p><div class="search-row"><input id="newCategory" maxlength="40" placeholder="New category name"><button class="primary" id="addCategory">Add</button></div><div id="categoriesList"></div></section>
+ <section class="panel"><h2>Install Card Vault</h2><p class="muted">Add an app icon to your home screen for easy access. On iPhone or iPad, open this website in Safari, tap Share, then Add to Home Screen.</p><button class="primary" id="installApp">Install app</button><p class="muted" id="installStatus"></p></section>
+ <section class="panel"><h2>Catalog updates</h2><p id="catalogStatus" class="muted">Checking catalog…</p><button class="secondary" id="refreshCatalog">Check for catalog updates</button><p class="muted">New catalog entries are checked weekly against MLP Merch. Original source artwork remains linked, not copied.</p></section>
+ <section class="panel"><h2>Backup and sharing</h2><p class="muted">Your exported backup contains your private collection data. A shareable summary contains only collection counts, not account details.</p><div class="button-list"><button class="secondary" id="exportBackup">Export collection backup</button><label class="secondary button-label">Import collection backup<input type="file" id="importBackup" accept="application/json" hidden></label><button class="secondary" id="localBackups">Restore automatic backup</button><button class="secondary" id="printOpen">Printable checklist</button><button class="secondary" id="shareSummary">Share collection summary</button><button class="text-button danger" id="resetCollection">Reset collection</button></div></section>
+ <section class="panel"><h2>About the catalog</h2><p class="muted">Card facts and artwork references: <a href="https://data.mlpmerch.com/kayou-cards/" target="_blank" rel="noopener noreferrer">MLP Merch Kayou Card Database</a>, whose site lists its work under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>. The original card artwork belongs to its respective rights holders, including Hasbro and KAYOU. Card Vault links to source-hosted thumbnails for personal, noncommercial collecting.</p><button class="text-button" id="legacyReview">Review previous checklist</button></section>
+</section>
+<section id="accountPage" class="page" hidden>
+ <div class="page-title"><div><p class="eyebrow">PRIVATE ACCOUNT</p><h2>Account &amp; cloud saving</h2><p class="muted">Use an email and password to sync your private collection across devices.</p></div></div>
+ <section class="panel" id="signedOutPanel"><h2>Sign in or create an account</h2><form id="authForm" autocomplete="on"><label>Email<input type="email" id="authEmail" autocomplete="email" required></label><label>Password<input type="password" id="authPassword" minlength="8" autocomplete="current-password" required placeholder="At least 8 characters"></label><div class="button-row"><button type="submit" id="signIn" class="primary">Sign in</button><button type="button" id="signUp" class="secondary">Create account</button></div><button type="button" id="resetPassword" class="text-button">Forgot password?</button></form><p class="muted" id="authMessage" role="status">Your collection stays on this device until you sign in.</p></section>
+ <section class="panel" id="passwordRecovery" hidden><h2>Choose a new password</h2><label>New password<input type="password" id="newPassword" minlength="8" autocomplete="new-password"></label><button class="primary" id="savePassword">Update password</button></section>
+ <section class="panel" id="signedInPanel" hidden><h2>You're signed in</h2><p id="accountEmail" class="muted"></p><div class="notice" id="syncStatus" role="status"></div><div class="button-list"><button class="primary" id="syncNow">Sync now</button><button class="secondary" id="importGuest">Merge cards saved on this device</button><button class="secondary" id="cloudBackups">Cloud backups</button><button class="secondary" id="signOut">Sign out</button></div><p class="muted">Your records and backups are restricted to your own account. Device and account collections remain separate when signed out.</p></section>
+</section>
 </main>
-<script>
-
-const collections=[{"id": "moon4", "name": "Moon Edition · Series 4", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-0m4ou242", "rarities": [["◇ZR", 2], ["SC", 7], ["ZR", 7], ["SGR", 8], ["LSR", 16], ["UR", 16], ["SSR", 26], ["SR", 20], ["HR", 30], ["R", 30]]}, {"id": "moon3", "name": "Moon Edition · Series 3", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-5r09mbdf", "rarities": [["◇ZR", 3], ["SC", 7], ["ZR", 14], ["SGR", 16], ["UR", 18], ["LSR", 32], ["HR", 60], ["SSR", 40], ["SR", 40], ["R", 60]]}, {"id": "moon2", "name": "Moon Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-wusnjcxp", "rarities": [["◇ZR", 1], ["SC", 7], ["ZR", 7], ["SGR", 8], ["LSR", 16], ["UR", 16], ["SSR", 54], ["SR", 20], ["HR", 30], ["R", 30]]}, {"id": "moon1", "name": "Moon Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-7zzyc8zq", "rarities": [["SC", 7], ["SGR", 8], ["LSR", 15], ["UR", 16], ["HR", 36], ["SSR", 54], ["SR", 20], ["R", 30]]}, {"id": "fun4", "name": "Fun Moments Edition · Series 4", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-7nthr0lb", "rarities": [["◇CR", 24], ["CR", 25], ["UGR", 17], ["UR", 26], ["SSR", 30], ["SR", 30], ["R", 55], ["◇N", 40], ["N", 40]]}, {"id": "fun3", "name": "Fun Moments Edition · Series 3", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-rpfua4fi", "rarities": [["◇CR", 12], ["CR", 12], ["UGR", 9], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["N", 20], ["◇N", 20]]}, {"id": "fun2", "name": "Fun Moments Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-bkh5xfg6", "rarities": [["CR", 12], ["UGR", 9], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["◇N", 20], ["N", 20]]}, {"id": "fun1", "name": "Fun Moments Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-uwn0xy7l", "rarities": [["CR", 12], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["◇N", 20], ["N", 20]]}, {"id": "rainbow2", "name": "Rainbow Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-6j45wgxd", "rarities": [["XR", 8], ["USR", 8], ["UR", 19], ["TGR", 8], ["TR", 12], ["FR", 18], ["SSR", 15], ["ST", 20], ["SR", 14], ["R", 30], ["BASE", 18]]}, {"id": "rainbow1", "name": "Rainbow Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-mjrrqnhj", "rarities": [["XR", 7], ["USR", 8], ["UR", 15], ["MTR", 18], ["TGR", 8], ["TR", 12], ["SSR", 15], ["SR", 15], ["FR", 18], ["R", 30]]}, {"id": "star1", "name": "Star Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-nogr2a7b", "rarities": [["◇AR", 9], ["BP", 9], ["OR", 7], ["AR", 9], ["USR", 15], ["UR", 18], ["SCR", 18], ["SSR", 20]]}, {"id": "fb-pinkie", "name": "Friendships Begin · Pinkie Pie", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-thjm5ibc", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-applejack", "name": "Friendships Begin · Applejack", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-ycaguxpv", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-fluttershy", "name": "Friendships Begin · Fluttershy", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-lopk6pq7", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-rainbowdash", "name": "Friendships Begin · Rainbow Dash", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-sg84tlwq", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-rarity", "name": "Friendships Begin · Rarity", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-dqaqwobk", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-twilight", "name": "Friendships Begin · Twilight Sparkle", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-9blxjfqa", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-bonus", "name": "Friendships Begin · Bonus Pack", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-3n0v86wz", "rarities": [["※RR", 6], ["CR", 6], ["GR", 6], ["SR", 6], ["※ER", 12], ["ER", 6], ["C", 9], ["SPR", 10], ["U", 7]]}, {"id": "booster-hearth", "name": "Booster Pack · Hearth's Warming Eve", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-i9q374dz", "rarities": [["CR", 12], ["GR", 12], ["SR", 14], ["U", 18], ["C", 48], ["RR", 6], ["ER", 6], ["SPR", 28], ["※CR", 12], ["※GR", 6], ["※RR", 6], ["※ER", 12], ["※SPR", 11], ["TK", 6]]}, {"id": "booster-nightmare", "name": "Booster Pack · Nightmare Night", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-27z4pa09", "rarities": [["※RR", 6], ["※CR", 12], ["※SPR", 11], ["※ER", 12], ["※GR", 5], ["RR", 6], ["CR", 12], ["GR", 12], ["SR", 14], ["ER", 6], ["SPR", 28], ["U", 18], ["C", 48]]}, {"id": "booster-discord", "name": "Booster Pack · Discord!!!", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-ry03llcx", "rarities": [["CR", 12], ["GR", 12], ["SR", 14], ["U", 18], ["C", 48], ["RR", 6], ["ER", 6], ["SPR", 28], ["CR※", 12], ["GR※", 6], ["RR※", 6], ["ER※", 12], ["SPR※", 11]]}, {"id": "booster-fantasy", "name": "Booster Pack · Fantasy Wonderland", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-2nicsllo", "rarities": [["SPR※", 11], ["ER※", 12], ["RR※", 6], ["GR※", 6], ["CR※", 12], ["SPR", 28], ["ER", 6], ["RR", 6], ["C", 48], ["U", 18], ["SR", 14], ["GR", 12], ["CR", 12]]}];
-const KEY='kayou_mlp_master_tracker_v1';
-const SOURCE='https://data.mlpmerch.com/kayou-cards/';
-const byId=id=>document.getElementById(id);
-const cleanCode=v=>String(v||'').normalize('NFKC').trim().toUpperCase().replace(/\s+/g,'');
-const norm=v=>String(v||'').normalize('NFKC').toLowerCase();
-const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
-let state={};try{const parsed=JSON.parse(localStorage.getItem(KEY)||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))state=parsed}catch(e){}
-let catalog=null, catalogByGroup=new Map(), legacyMode=false;
-let openGroups=new Set();
-function key(c,r,i){return c.id+'|'+r+'|'+String(i+1).padStart(2,'0')}
-function legacyCards(c){return c.rarities.flatMap(([r,n])=>Array.from({length:n},(_,i)=>({r,i,k:key(c,r,i),legacy:true})))}
-function qty(k){const n=Number(state[k]||0);return Number.isFinite(n)?Math.max(0,Math.floor(n)):0}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){alert('Your browser could not save the collection. Export a backup before closing this page.')}}
-function save(){persist();render()}
-function activeCards(c){return catalog&&!legacyMode?(catalogByGroup.get(c.id)||[]):legacyCards(c)}
-function activeTotal(){return collections.reduce((sum,c)=>sum+activeCards(c).length,0)}
-function safeLink(v,host){try{const u=new URL(v);return u.protocol==='https:'&&(host?u.hostname===host:(u.hostname==='blogger.googleusercontent.com'||u.hostname.endsWith('.bp.blogspot.com')))}catch(e){return false}}
-function hasLegacyEntry(x){return qty(x.k)>0||!!state[x.k+'|wish']||!!state[x.k+'|code']}
-function legacyRecords(){return collections.flatMap(c=>legacyCards(c).filter(hasLegacyEntry).map(x=>({...x,c})))}
-function migrateLegacy(){
- if(!catalog)return;
- let changed=false;
- for(const x of legacyRecords()){
-  if(state[x.k+'|linked'])continue;
-  let printed=cleanCode(state[x.k+'|code']);
-  if(!printed)continue;
-  let matches=(catalogByGroup.get(x.c.id)||[]).filter(card=>cleanCode(card.code)===printed);
-  if(matches.length!==1)continue;
-  let real=matches[0];
-  if(qty(x.k)){
-   state[real.k]=Math.max(qty(real.k),qty(x.k));
-  }
-  if(state[x.k+'|wish'])state[real.k+'|wish']=true;
-  state[x.k+'|linked']=real.k;
-  changed=true;
- }
- if(changed)persist();
-}
-function syncLegacyUI(){
- const legacy=legacyRecords(), linked=legacy.filter(x=>state[x.k+'|linked']).length, pending=legacy.length-linked;
- byId('legacyControls').hidden=!catalog||!legacy.length;
- byId('legacyToggle').textContent=legacyMode?'Return to verified catalog':'Review previous checklist';
- byId('legacyToggle').setAttribute('aria-pressed',String(legacyMode));
- byId('legacySummary').textContent=pending?pending+' previous entries need a printed-code match. '+linked+' linked.':linked+' previous entries linked by printed code.';
- if(catalog){
-  byId('catalogMessage').textContent=legacyMode?'Previous checklist: original saved entries are preserved here. Enter an exact printed code to link an unlinked entry to the verified catalog. Linked entries are archived here; update them in the main catalog.':catalog.length.toLocaleString()+' card records matched to the reference database. Select a card image to open its original source page.'+(pending?' Your previous unmatched entries are kept separately for review.':'');
- }
-}
-function updateRarities(){
- const select=byId('rarityFilter'), old=select.value;
- const names=[...new Set(collections.flatMap(c=>activeCards(c).map(x=>x.r)))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
- select.replaceChildren(new Option('All rarities','all'),...names.map(r=>new Option(r,r)));
- select.value=names.includes(old)?old:'all';
-}
-function renderStats(){
- let owned=0,duplicates=0,total=activeTotal();
- collections.forEach(c=>activeCards(c).forEach(x=>{let q=qty(x.k);if(q)owned++;if(q>1)duplicates+=q-1}));
- byId('total').textContent=total.toLocaleString();
- byId('owned').textContent=owned.toLocaleString();
- byId('missing').textContent=(total-owned).toLocaleString();
- const p=total?owned/total*100:0;
- byId('percent').textContent=p.toFixed(1)+'%';
- byId('progress').style.width=p+'%';
- byId('overallNote').textContent=(legacyMode?'Previous checklist totals. ':catalog?'Verified catalog totals. ':'')+(duplicates?'You have '+duplicates+' duplicate card(s) recorded. ':'')+'Progress saves in this browser; export a backup to keep it safe.';
-}
-function cardLink(url,txt,cls){const a=make('a',cls,txt);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
-function renderCard(c,x){
- const n=qty(x.k),wished=!!state[x.k+'|wish'],card=make('div','card'+(n?' owned':''));
- const linked=!!(x.legacy&&state[x.k+'|linked']);
- const top=make('div','cardtop');
- top.append(make('strong','',x.r+(x.legacy?' · '+String(x.i+1).padStart(2,'0'):'')),make('span','tag',linked?'LINKED':n?'✓ HAVE':'MISSING'));
- card.append(top);
- if(!x.legacy){
-  const art=cardLink(x.url,undefined,'card-art');
-  art.setAttribute('aria-label','View source artwork for '+x.name+' '+x.code);
-  const fallback=()=>art.replaceChildren(make('span','art-fallback','View card artwork ↗'));
-  if(x.preview&&safeLink(x.preview)){
-   const img=make('img');img.alt=x.name+' · '+x.code;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
-   img.addEventListener('error',fallback,{once:true});img.src=x.preview;art.append(img);
-  }else fallback();
-  card.append(art,make('div','card-name',x.name),make('div','printed-code',x.code));
- }else{
-  const codeInput=make('input','codeinput');codeInput.type='text';codeInput.placeholder='Printed card code';codeInput.value=String(state[x.k+'|code']||'');codeInput.disabled=linked;
-  codeInput.setAttribute('aria-label','Printed card code for '+c.name+' '+x.r+' '+(x.i+1));
-  codeInput.addEventListener('change',()=>{const value=codeInput.value.trim();if(value)state[x.k+'|code']=value;else delete state[x.k+'|code'];migrateLegacy();save()});
-  card.append(codeInput,make('span','codehint',linked?'Linked by exact printed code.':catalog?'Enter the matching printed card code to transfer this entry.':'Enter the code printed on this card.'));
- }
- const actions=make('div','actions');
- const minus=make('button','','−');minus.disabled=n===0||linked;minus.setAttribute('aria-label','Remove one copy');
- const amount=make('span','qty',n?'Copies: '+n:'Not collected');
- const plus=make('button','',n?'＋ Add copy':'Add to collection');plus.disabled=linked;plus.setAttribute('aria-label','Add card to collection');
- const wish=make('button','',wished?'♥ Wishlisted':'♡ Add to wishlist');wish.disabled=linked;wish.setAttribute('aria-pressed',String(wished));wish.setAttribute('aria-label',wished?'Remove from wishlist':'Add to wishlist');
- wish.addEventListener('click',()=>{if(state[x.k+'|wish'])delete state[x.k+'|wish'];else state[x.k+'|wish']=true;save()});
- minus.addEventListener('click',()=>{state[x.k]=Math.max(0,qty(x.k)-1);if(!state[x.k])delete state[x.k];save()});
- plus.addEventListener('click',()=>{state[x.k]=qty(x.k)+1;save()});
- actions.append(minus,amount,plus);card.append(actions,wish);
- if(!x.legacy)card.append(cardLink(x.url,'Source details ↗','source-link'));
- return card;
-}
-function showView(status){
- legacyMode=false;openGroups.clear();
- byId('search').value='';byId('status').value=status;byId('group').value='all';
- byId('searchMode').value='all';byId('rarityFilter').value='all';
- updateRarities();render();
-}
-function syncViewUI(status,found){
- let owned=0,copies=0,wishlist=0,total=0;
- collections.forEach(c=>activeCards(c).forEach(x=>{
-  total++;let n=qty(x.k);if(n){owned++;copies+=n}if(state[x.k+'|wish'])wishlist++;
- }));
- const isCollection=status==='owned',isWishlist=status==='wishlist';
- byId('browseView').setAttribute('aria-pressed',String(!isCollection&&!isWishlist&&!legacyMode));
- byId('collectionView').setAttribute('aria-pressed',String(isCollection&&!legacyMode));
- byId('wishlistView').setAttribute('aria-pressed',String(isWishlist&&!legacyMode));
- byId('browseCount').textContent=total.toLocaleString()+' listed';
- byId('collectionCount').textContent=owned.toLocaleString()+' collected';
- byId('wishlistCount').textContent=wishlist.toLocaleString()+' saved';
- byId('findHeading').textContent=isCollection?'Search my collection':isWishlist?'Search my wishlist':'Find a card';
- byId('findDescription').textContent=isCollection?'Filter your owned cards by name, code, rarity or product group.':isWishlist?'Filter saved cards or add them to your collection.':'Search by card name, printed card code or rarity. Add a matching card to your collection or wishlist.';
- byId('cardsHeading').textContent=legacyMode?'Previous checklist':isCollection?'My Collection':isWishlist?'My Wishlist':'All KAYOU My Little Pony card collections';
- if(legacyMode)byId('viewIntro').textContent='Your original placeholder entries are saved here for review.';
- else if(isCollection)byId('viewIntro').textContent=owned.toLocaleString()+' unique card'+(owned===1?'':'s')+' · '+copies.toLocaleString()+' total cop'+(copies===1?'y':'ies')+' · '+(copies-owned).toLocaleString()+' duplicate'+(copies-owned===1?'':'s')+(found!==owned?' · '+found.toLocaleString()+' shown':'');
- else if(isWishlist)byId('viewIntro').textContent=wishlist.toLocaleString()+' card'+(wishlist===1?'':'s')+' saved to your wishlist'+(found!==wishlist?' · '+found.toLocaleString()+' shown':'')+'.';
- else byId('viewIntro').textContent='Browse 22 collections across Friendship Eternal and the Trading Card Game.';
-}
-// Use the edition-specific tier order from the set checklist. Trading Card Game
-// uses a consistent collecting order for its foil/alternate-art and base tiers.
-// This is a tier order, not a claim about precise pull rates.
-function rarityKey(r){const v=String(r||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');return v.includes('※')?'※'+v.replace(/※/g,''):v}
-const TCG_RARITY_ORDER=['※RR','※CR','※GR','※ER','※SPR','RR','CR','GR','SR','ER','SPR','U','C'];
-function sortCardsByRarity(c,cards,mode){
- if(mode!=='high'&&mode!=='low')return cards;
- const tiers=c.group==='Trading Card Game'?TCG_RARITY_ORDER:c.rarities.map(([r])=>rarityKey(r));
- const rank=new Map(tiers.map((r,i)=>[r,i]));
- return [...cards].sort((a,b)=>{
-  const x=rank.get(rarityKey(a.r)),y=rank.get(rarityKey(b.r));
-  if(x===undefined)return y===undefined?0:1;
-  if(y===undefined)return -1;
-  return mode==='high'?x-y:y-x;
- });
-}
-function render(){
- renderStats();syncLegacyUI();
- const raritySort=byId('raritySort').value;
- byId('sortHint').hidden=raritySort==='default';
- const root=byId('collections');root.replaceChildren();
- const q=norm(byId('search').value.trim()),status=byId('status').value,group=byId('group').value,searchMode=byId('searchMode').value,rarityFilter=byId('rarityFilter').value;
- let any=false,found=0;
- collections.filter(c=>group==='all'||c.group===group).forEach(c=>{
-  let allCards=activeCards(c);
-  if(legacyMode&&catalog)allCards=allCards.filter(hasLegacyEntry);
-  const filtered=allCards.filter(x=>{
-   const own=qty(x.k)>0,wished=!!state[x.k+'|wish'];
-   if(rarityFilter!=='all'&&x.r!==rarityFilter)return false;
-   const matchesStatus=status==='all'||(status==='owned'&&own)||(status==='missing'&&!own)||(status==='wishlist'&&wished);
-   const printedCode=norm(x.legacy?state[x.k+'|code']:x.code);
-   const rarityHay=norm(c.name+' '+c.group+' '+x.r+' '+(x.legacy?x.k:''));
-   const generalHay=norm(rarityHay+' '+(x.name||''));
-   const queryMatch=!q||(searchMode==='code'?printedCode.includes(q):(searchMode==='rarity'?rarityHay.includes(q):(generalHay.includes(q)||printedCode.includes(q))));
-   return matchesStatus&&queryMatch;
-  });
-  const visible=sortCardsByRarity(c,filtered,raritySort);
-  if(!visible.length)return;any=true;found+=visible.length;
-  const ownedCount=allCards.filter(x=>qty(x.k)>0).length;
-  const details=make('details','collection');details.dataset.group=c.id;
-  details.open=!!q||status!=='all'||rarityFilter!=='all'||openGroups.has(c.id);
-  const summary=make('summary');summary.append(make('span','summaryname',c.name),make('span','summarycount',ownedCount+' / '+allCards.length+' collected'));details.append(summary);
-  const inside=make('div','inside');
-  const gh=make('div','group-title');gh.append(make('span','small',c.group),cardLink(c.url,'Official checklist ↗',''));inside.append(gh);
-  const grid=make('div','grid');inside.append(grid);details.append(inside);
-  let populated=false;
-  function populate(){if(populated)return;populated=true;for(const x of visible)grid.append(renderCard(c,x))}
-  if(details.open)populate();
-  details.addEventListener('toggle',()=>{if(details.open){openGroups.add(c.id);populate()}else openGroups.delete(c.id)});
-  root.append(details);
- });
- syncViewUI(status,found);
- if(!any){
-  const empty=make('div','empty');
-  let msg='No cards match those filters.';
-  const allFiltersClear=!q&&group==='all'&&rarityFilter==='all';
-  if(allFiltersClear&&status==='owned')msg='Your collection is empty. Add a card from Browse Cards to see it here.';
-  if(allFiltersClear&&status==='wishlist')msg='Your wishlist is empty. Save a card from Browse Cards to see it here.';
-  empty.append(make('p','',msg));
-  if(allFiltersClear&&(status==='owned'||status==='wishlist')){
-   const button=make('button','primary','Browse cards');
-   button.addEventListener('click',()=>showView('all'));empty.append(button);
-  }
-  root.append(empty);
- }
-}
-async function loadCatalog(){
- try{
-  const response=await fetch('./catalog.json',{cache:'no-cache'});
-  if(!response.ok)throw Error('Catalog unavailable');
-  const data=await response.json(),rows=data.cards;
-  if(!Array.isArray(rows)||rows.length!==2909)throw Error('Incomplete catalog');
-  const mapping=new Map();
-  const ids=new Set();
-  for(const row of rows){
-   if(!row.id||ids.has(row.id)||!row.name||!row.code||!row.rarity||!safeLink(row.url,'data.mlpmerch.com')||!collections.some(c=>c.id===row.group))throw Error('Invalid record');
-   ids.add(row.id);const group=mapping.get(row.group)||[];
-   group.push({...row,r:row.rarity,k:'card|'+row.id,legacy:false});mapping.set(row.group,group);
-  }
-  for(const c of collections)if((mapping.get(c.id)||[]).length!==legacyCards(c).length)throw Error('Group count mismatch');
-  catalog=rows;catalogByGroup=mapping;legacyMode=false;
-  migrateLegacy();updateRarities();render();
- }catch(e){
-  byId('catalogMessage').textContent='The verified artwork catalog could not be loaded yet. Your existing checklist still works; refresh later to try again.';
- }
-}
-byId('browseView').addEventListener('click',()=>showView('all'));
-byId('collectionView').addEventListener('click',()=>showView('owned'));
-byId('wishlistView').addEventListener('click',()=>showView('wishlist'));
-['status','group','searchMode','rarityFilter'].forEach(id=>byId(id).addEventListener('change',render));
-byId('raritySort').addEventListener('change',()=>{try{localStorage.setItem(KEY+'_rarity_sort',byId('raritySort').value)}catch(e){}render()});
-byId('searchButton').addEventListener('click',render);
-byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')render()});
-byId('search').addEventListener('search',render);
-byId('legacyToggle').addEventListener('click',()=>{legacyMode=!legacyMode;openGroups.clear();byId('search').value='';byId('status').value='all';byId('group').value='all';updateRarities();render()});
-byId('clear').addEventListener('click',()=>{if(confirm('Reset all collected cards, duplicate counts, wishlists, and previous checklist entries? This cannot be undone without a backup.')){state={};legacyMode=false;updateRarities();save()}});
-byId('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:2,collection:'KAYOU My Little Pony',saved:state},null,2)],{type:'application/json'});const a=make('a');a.href=URL.createObjectURL(blob);a.download='my-kayou-mlp-collection.json';a.click();URL.revokeObjectURL(a.href)});
-byId('import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),incoming=obj.saved||obj;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error();if(confirm('Import this backup? It replaces the current checklist.')){state=Object.assign(Object.create(null),incoming);migrateLegacy();save()}}catch(err){alert('That backup file could not be read.')}e.target.value=''});
-try{const savedSort=localStorage.getItem(KEY+'_rarity_sort');if(['default','high','low'].includes(savedSort))byId('raritySort').value=savedSort}catch(e){}
-const requestedView=new URLSearchParams(location.search).get('view');
-if(requestedView==='collection')byId('status').value='owned';
-if(requestedView==='wishlist')byId('status').value='wishlist';
-updateRarities();render();loadCatalog();
-</script></body></html>
+<nav class="bottom-nav" aria-label="Main navigation"><button data-view="home"><span class="nav-icon">⌂</span>Home</button><button data-view="browse"><span class="nav-icon">⌕</span>Browse</button><button data-view="collection"><span class="nav-icon">▣</span>Collection</button><button data-view="wishlist"><span class="nav-icon">♡</span>Wishlist</button><button data-view="settings"><span class="nav-icon">⚙</span>Settings</button></nav>
+<dialog id="dialog"><div class="dialog-head"><h2 id="dialogTitle"></h2><button class="icon-button" id="closeDialog" aria-label="Close dialog">×</button></div><div id="dialogBody"></div></dialog>
+<div id="printArea" aria-hidden="true"></div>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
+<script defer src="vault-v3.js"></script>
+</body></html>

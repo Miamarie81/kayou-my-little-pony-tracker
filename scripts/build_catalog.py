@@ -2,9 +2,10 @@
 Artwork stays at the source; only source-hosted thumbnail URLs are recorded.
 Run from the repository root. No account, cookies, private data, or image downloads.
 """
-import json, time
+import json, time, hashlib, re
+from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, quote, unquote
 from collections import Counter
 from urllib.request import Request, urlopen
 from bs4 import BeautifulSoup
@@ -27,7 +28,8 @@ SERIES = {'Moon Edition':'moon','Fun Moments Edition':'fun','Rainbow Edition':'r
 def group(series, subset):
     if series in SERIES and subset.startswith('Series '):
         return SERIES[series]+subset.split()[-1]
-    return TCG[subset]
+    if subset in TCG: return TCG[subset]
+    return "series-"+hashlib.sha1((series+"|"+subset).encode()).hexdigest()[:14]
 
 def fetch(path):
     req = Request(BASE+path, headers={'User-Agent':'PonyCardVault/1.0 (noncommercial card catalog reference)'})
@@ -59,25 +61,55 @@ def parse(soup):
             preview = ''
         yield {'id':detail.rstrip('/').split('/')[-1], 'group':group(series.get_text(strip=True),subset.get_text(strip=True)),
                'name':a.get_text(strip=True), 'rarity':rarity.get_text(strip=True),
-               'code':code.get_text(strip=True),'url':detail,'preview':preview}
+               'code':code.get_text(strip=True),'url':detail,'preview':preview,
+               'series':series.get_text(strip=True),'subset':subset.get_text(strip=True),
+               'collection_url':safe_url(subset['href'],'data.mlpmerch.com')}
+
+def discover():
+    slugs = set(SUBSETS)
+    soup = fetch('/kayou-cards/subset/')
+    for a in soup.select('a[href]'):
+        p = urlparse(urljoin(BASE,a['href']))
+        match = re.fullmatch(r'/kayou-cards/subset/([^/]+)/?',p.path)
+        if p.hostname == 'data.mlpmerch.com' and match and unquote(match[1]).lower() not in ('all','index'):
+            slugs.add(unquote(match[1]))
+    return sorted(slugs)
 
 def main():
-    rows = []
-    for slug in SUBSETS:
-        cards = list(parse(fetch('/kayou-cards/subset/'+slug+'/')))
+    path = Path('catalog.json')
+    previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {'cards':[]}
+    previous_ids = {r['id']:r for r in previous['cards']}
+    fresh = {}
+    for slug in discover():
+        cards = list(parse(fetch('/kayou-cards/subset/'+quote(slug,safe="!'-")+'/')))
         if not cards: raise ValueError('No records: '+slug)
-        rows.extend(cards)
+        for card in cards:
+            if not card['name'] or not card['code']: raise ValueError('Missing card name or code')
+            if card['id'] in previous_ids: card['group'] = previous_ids[card['id']]['group']
+            if card['id'] in fresh and fresh[card['id']] != card: raise ValueError('Conflicting record: '+card['id'])
+            fresh[card['id']] = card
         print(slug, len(cards), flush=True)
         time.sleep(1.5)
-    counts = Counter(card['group'] for card in rows)
-    if counts != EXPECTED: raise ValueError('Group counts do not match the verified index: '+str(counts))
-    if len({card['id'] for card in rows}) != len(rows): raise ValueError('Duplicate record IDs')
-    if any(not card['name'] or not card['code'] for card in rows): raise ValueError('Missing card name or code')
-    if any(not card['preview'] for card in rows):
-        print('Unrecognized or unavailable preview URLs:', sum(not card['preview'] for card in rows), flush=True)
-    output = {'source':BASE+'/kayou-cards/','cards':rows}
-    Path('catalog.json').write_text(json.dumps(output,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
-    print(f'Wrote {len(rows)} card records; {sum(bool(card["preview"]) for card in rows)} source thumbnails.')
+    counts = Counter(r['group'] for r in fresh.values())
+    if any(counts[g] < n for g,n in EXPECTED.items()): raise ValueError('Existing group incomplete: '+str(counts))
+    missing = set(previous_ids)-set(fresh)
+    if missing: print('Retaining older IDs missing from current source:',len(missing),flush=True)
+    rows = [fresh.get(r['id'],r) for r in previous['cards']]
+    rows += [r for k,r in fresh.items() if k not in previous_ids]
+    groups = {}
+    for r in rows:
+        if not r.get('series'): continue
+        g = groups.setdefault(r['group'], {'id':r['group'],'name':r['series']+' · '+r['subset'],
+            'group':'Trading Card Game' if r['group'].startswith(('fb-','booster-')) or 'trading card' in r['series'].lower() else 'Friendship Eternal',
+            'url':r['collection_url'],'rarities':[]})
+        if r['rarity'] not in g['rarities']: g['rarities'].append(r['rarity'])
+    for g in groups.values(): g['rarities'].reverse()
+    output = {'source':BASE+'/kayou-cards/','cards':rows,'groups':list(groups.values())}
+    if all(previous.get(k)==v for k,v in output.items()):
+        print('Catalog unchanged.'); return
+    output['updated'] = datetime.now(timezone.utc).isoformat()
+    path.write_text(json.dumps(output,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+    print(f'Wrote {len(rows)} card references; retained all previous IDs.')
 
 if __name__ == '__main__':
     main()
