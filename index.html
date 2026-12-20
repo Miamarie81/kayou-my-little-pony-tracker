@@ -15,6 +15,20 @@ h2{font:21px Georgia,serif;color:var(--rose);margin:0 0 12px}h3{font-size:15px;c
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}.card{border:1px solid var(--line);border-radius:12px;padding:9px;background:#fff;min-height:85px;display:flex;flex-direction:column;gap:6px}.card.owned{background:#fff1f6;border:2px solid #d88eae;padding:8px}.cardtop{display:flex;justify-content:space-between;gap:5px;align-items:center}.card strong{font-size:13px;color:var(--rose)}.tag{font-size:10px;color:#927b88}.card .actions{display:flex;align-items:center;justify-content:space-between;gap:5px}.card button{padding:5px 8px;font-size:11px}.codeinput{width:100%;min-width:0;padding:6px 7px;font-size:11px;border:1px dashed #e3bdcf;background:#fffafd;border-radius:8px}.codehint{font-size:10px;color:var(--muted)}.qty{font-size:12px;color:var(--muted)}
 .collection{border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}.collection summary{list-style:none;cursor:pointer;padding:12px;background:#fffafd;display:flex;justify-content:space-between;gap:10px;align-items:center}.collection summary::-webkit-details-marker{display:none}.collection[open] summary{border-bottom:1px solid var(--line)}.summaryname{font-weight:650;color:var(--rose)}.summarycount{font-size:12px;color:var(--muted);white-space:nowrap}.inside{padding:4px 11px 13px}.empty{text-align:center;padding:25px;color:var(--muted)}
 @media(max-width:500px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+[hidden]{display:none!important}
+.card-art{display:flex;aspect-ratio:3/4;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(155deg,#fff6fa,#f3e7ef);border:1px solid var(--line);border-radius:9px;text-decoration:none}
+.card-art img{width:100%;height:100%;object-fit:contain;display:block}
+.art-fallback{display:flex;align-items:center;justify-content:center;padding:12px;font-size:12px;text-align:center;color:var(--rose)}
+.card-name{font-size:13px;font-weight:700;line-height:1.35;color:var(--rose);overflow-wrap:anywhere}
+.printed-code{font-size:11px;color:var(--ink);overflow-wrap:anywhere}
+.card button{min-height:32px}.actions .qty{flex:1;text-align:center}
+.card .source-link{font-size:11px;color:var(--rose);align-self:flex-start}
+.catalog-message{background:#fff8fb;border:1px solid var(--line);padding:9px 12px;border-radius:10px;line-height:1.45}
+.catalog-message a,.small a{color:var(--rose)}
+button.primary{background:var(--rose);color:#fff;border-color:var(--rose)}
+button[aria-pressed=true]{background:#ffe4ef;border-color:#dfa5be}
+.card.legacy-linked{opacity:.8}
 </style></head>
 <body>
 <header><h1>♡ My Little Pony Card Vault ♡</h1><p>KAYOU · Master Collection Checklist</p></header>
@@ -22,7 +36,7 @@ h2{font:21px Georgia,serif;color:var(--rose);margin:0 0 12px}h3{font-size:15px;c
 <section class="panel">
  <div class="stats">
   <div class="stat"><b id="owned">0</b><span>Unique cards collected</span></div>
-  <div class="stat"><b id="total">2,909</b><span>Listed card slots</span></div>
+  <div class="stat"><b id="total">2,909</b><span>Listed cards</span></div>
   <div class="stat"><b id="missing">2,909</b><span>Still missing</span></div>
   <div class="stat"><b id="percent">0%</b><span>Completion</span></div>
  </div><div class="bar"><div id="progress"></div></div>
@@ -32,106 +46,191 @@ h2{font:21px Georgia,serif;color:var(--rose);margin:0 0 12px}h3{font-size:15px;c
  <h2>Find a card</h2>
  <div class="controls">
   <input id="search" type="search" placeholder="Enter card name, rarity or printed card code">
-  <button id="searchButton">Search cards</button>
+  <button class="primary" id="searchButton">Search cards</button>
   <select id="status"><option value="all">All cards</option><option value="owned">Collected</option><option value="missing">Missing</option><option value="wishlist">Wishlist</option></select>
   <select id="group"><option value="all">All product groups</option><option>Friendship Eternal</option><option>Trading Card Game</option></select>
   <select id="searchMode" aria-label="Search field"><option value="all">Search everything</option><option value="code">Card code only</option><option value="rarity">Rarity / slot only</option></select>
   <select id="rarityFilter" aria-label="Filter by rarity"><option value="all">All rarities</option></select>
   <button class="danger" id="clear">Reset collection</button>
  </div>
- <p class="small">Type a card code or rarity, then press Search cards (or Enter). Search results let you add a card to your collection or wishlist. Use the filters to narrow the results.</p>
+ <p class="small">Search by card name, printed card code or rarity. Add a matching card to your collection or wishlist.</p>
 </section>
 <section class="panel">
  <h2>All KAYOU My Little Pony card collections</h2>
- <p class="small">22 product checklists across Friendship Eternal editions, the Friendships Begin Trading Card Game, and four booster-pack sets.</p>
- <div id="collections"></div>
+ <p class="small">Browse 22 collections across Friendship Eternal and the Trading Card Game.</p>
+ <p id="catalogMessage" class="small catalog-message" role="status">Loading verified card catalog…</p><div id="legacyControls" class="controls" hidden><button id="legacyToggle" aria-pressed="false">Review previous checklist</button><span id="legacySummary" class="small"></span></div><div id="collections"></div>
 </section>
 <section class="panel">
  <h2>About this checklist</h2>
- <p class="small">The total is based on the card-type counts published on the linked KAYOU product pages. Where the website's text view did not expose individual card artwork and printed names, this tracker uses generated rarity-and-slot labels (for example, “SSR · 01”) rather than claiming they are the official printed card names. Use each “Official checklist” link to cross-check the actual card images.</p>
+ <p class="small">Card names, printed codes and artwork references: <a href="https://data.mlpmerch.com/kayou-cards/" target="_blank" rel="noopener">MLP Merch Kayou Card Database</a> (source lists its work under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>). This noncommercial tracker links to source-hosted thumbnails; the original card artwork belongs to its respective rights holders, including Hasbro and KAYOU. Open any verified card’s source page for full artwork and details.</p>
  <p class="small">Progress is stored locally in this browser. It will not automatically sync between different phones or browsers. Export your checklist regularly if you want a backup.</p>
  <div class="controls"><button id="export">Export my collection backup</button><label style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px">Import backup <input id="import" type="file" accept="application/json" style="max-width:150px;padding:3px;border:0"></label></div>
 </section>
 <footer class="small" style="text-align:center;padding:12px">Made for your pony collection ♡</footer>
 </main>
 <script>
+
 const collections=[{"id": "moon4", "name": "Moon Edition · Series 4", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-0m4ou242", "rarities": [["◇ZR", 2], ["SC", 7], ["ZR", 7], ["SGR", 8], ["LSR", 16], ["UR", 16], ["SSR", 26], ["SR", 20], ["HR", 30], ["R", 30]]}, {"id": "moon3", "name": "Moon Edition · Series 3", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-5r09mbdf", "rarities": [["◇ZR", 3], ["SC", 7], ["ZR", 14], ["SGR", 16], ["UR", 18], ["LSR", 32], ["HR", 60], ["SSR", 40], ["SR", 40], ["R", 60]]}, {"id": "moon2", "name": "Moon Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-wusnjcxp", "rarities": [["◇ZR", 1], ["SC", 7], ["ZR", 7], ["SGR", 8], ["LSR", 16], ["UR", 16], ["SSR", 54], ["SR", 20], ["HR", 30], ["R", 30]]}, {"id": "moon1", "name": "Moon Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-7zzyc8zq", "rarities": [["SC", 7], ["SGR", 8], ["LSR", 15], ["UR", 16], ["HR", 36], ["SSR", 54], ["SR", 20], ["R", 30]]}, {"id": "fun4", "name": "Fun Moments Edition · Series 4", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-7nthr0lb", "rarities": [["◇CR", 24], ["CR", 25], ["UGR", 17], ["UR", 26], ["SSR", 30], ["SR", 30], ["R", 55], ["◇N", 40], ["N", 40]]}, {"id": "fun3", "name": "Fun Moments Edition · Series 3", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-rpfua4fi", "rarities": [["◇CR", 12], ["CR", 12], ["UGR", 9], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["N", 20], ["◇N", 20]]}, {"id": "fun2", "name": "Fun Moments Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-bkh5xfg6", "rarities": [["CR", 12], ["UGR", 9], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["◇N", 20], ["N", 20]]}, {"id": "fun1", "name": "Fun Moments Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-uwn0xy7l", "rarities": [["CR", 12], ["UR", 10], ["SSR", 15], ["SR", 15], ["R", 35], ["◇N", 20], ["N", 20]]}, {"id": "rainbow2", "name": "Rainbow Edition · Series 2", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-6j45wgxd", "rarities": [["XR", 8], ["USR", 8], ["UR", 19], ["TGR", 8], ["TR", 12], ["FR", 18], ["SSR", 15], ["ST", 20], ["SR", 14], ["R", 30], ["BASE", 18]]}, {"id": "rainbow1", "name": "Rainbow Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-mjrrqnhj", "rarities": [["XR", 7], ["USR", 8], ["UR", 15], ["MTR", 18], ["TGR", 8], ["TR", 12], ["SSR", 15], ["SR", 15], ["FR", 18], ["R", 30]]}, {"id": "star1", "name": "Star Edition · Series 1", "group": "Friendship Eternal", "url": "https://www.kayouofficial.com/en-US/series/series-nogr2a7b", "rarities": [["◇AR", 9], ["BP", 9], ["OR", 7], ["AR", 9], ["USR", 15], ["UR", 18], ["SCR", 18], ["SSR", 20]]}, {"id": "fb-pinkie", "name": "Friendships Begin · Pinkie Pie", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-thjm5ibc", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-applejack", "name": "Friendships Begin · Applejack", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-ycaguxpv", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-fluttershy", "name": "Friendships Begin · Fluttershy", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-lopk6pq7", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-rainbowdash", "name": "Friendships Begin · Rainbow Dash", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-sg84tlwq", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-rarity", "name": "Friendships Begin · Rarity", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-dqaqwobk", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-twilight", "name": "Friendships Begin · Twilight Sparkle", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-9blxjfqa", "rarities": [["RR", 1], ["SR", 2], ["ER", 1], ["C", 9], ["SPR", 4], ["U", 4]]}, {"id": "fb-bonus", "name": "Friendships Begin · Bonus Pack", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-3n0v86wz", "rarities": [["※RR", 6], ["CR", 6], ["GR", 6], ["SR", 6], ["※ER", 12], ["ER", 6], ["C", 9], ["SPR", 10], ["U", 7]]}, {"id": "booster-hearth", "name": "Booster Pack · Hearth's Warming Eve", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-i9q374dz", "rarities": [["CR", 12], ["GR", 12], ["SR", 14], ["U", 18], ["C", 48], ["RR", 6], ["ER", 6], ["SPR", 28], ["※CR", 12], ["※GR", 6], ["※RR", 6], ["※ER", 12], ["※SPR", 11], ["TK", 6]]}, {"id": "booster-nightmare", "name": "Booster Pack · Nightmare Night", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-27z4pa09", "rarities": [["※RR", 6], ["※CR", 12], ["※SPR", 11], ["※ER", 12], ["※GR", 5], ["RR", 6], ["CR", 12], ["GR", 12], ["SR", 14], ["ER", 6], ["SPR", 28], ["U", 18], ["C", 48]]}, {"id": "booster-discord", "name": "Booster Pack · Discord!!!", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-ry03llcx", "rarities": [["CR", 12], ["GR", 12], ["SR", 14], ["U", 18], ["C", 48], ["RR", 6], ["ER", 6], ["SPR", 28], ["CR※", 12], ["GR※", 6], ["RR※", 6], ["ER※", 12], ["SPR※", 11]]}, {"id": "booster-fantasy", "name": "Booster Pack · Fantasy Wonderland", "group": "Trading Card Game", "url": "https://www.kayouofficial.com/en-US/series/series-2nicsllo", "rarities": [["SPR※", 11], ["ER※", 12], ["RR※", 6], ["GR※", 6], ["CR※", 12], ["SPR", 28], ["ER", 6], ["RR", 6], ["C", 48], ["U", 18], ["SR", 14], ["GR", 12], ["CR", 12]]}];
 const KEY='kayou_mlp_master_tracker_v1';
-let state={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){state={}}
-const total=collections.reduce((s,c)=>s+c.rarities.reduce((a,r)=>a+r[1],0),0);
-const rarityNames=[...new Set(collections.flatMap(c=>c.rarities.map(r=>r[0])))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
-const raritySelect=document.getElementById('rarityFilter');
-rarityNames.forEach(r=>{const o=document.createElement('option');o.value=r;o.textContent=r;raritySelect.append(o)});
-document.getElementById('total').textContent=total.toLocaleString();
+const SOURCE='https://data.mlpmerch.com/kayou-cards/';
+const byId=id=>document.getElementById(id);
+const cleanCode=v=>String(v||'').normalize('NFKC').trim().toUpperCase().replace(/\s+/g,'');
+const norm=v=>String(v||'').normalize('NFKC').toLowerCase();
+const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
+let state={};try{const parsed=JSON.parse(localStorage.getItem(KEY)||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))state=parsed}catch(e){}
+let catalog=null, catalogByGroup=new Map(), legacyMode=false;
+let openGroups=new Set();
 function key(c,r,i){return c.id+'|'+r+'|'+String(i+1).padStart(2,'0')}
-function qty(k){return Math.max(0,Number(state[k]||0))}
-function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function legacyCards(c){return c.rarities.flatMap(([r,n])=>Array.from({length:n},(_,i)=>({r,i,k:key(c,r,i),legacy:true})))}
+function qty(k){const n=Number(state[k]||0);return Number.isFinite(n)?Math.max(0,Math.floor(n)):0}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){alert('Your browser could not save the collection. Export a backup before closing this page.')}}
+function save(){persist();render()}
+function activeCards(c){return catalog&&!legacyMode?(catalogByGroup.get(c.id)||[]):legacyCards(c)}
+function activeTotal(){return collections.reduce((sum,c)=>sum+activeCards(c).length,0)}
+function safeLink(v,host){try{const u=new URL(v);return u.protocol==='https:'&&(host?u.hostname===host:(u.hostname==='blogger.googleusercontent.com'||u.hostname.endsWith('.bp.blogspot.com')))}catch(e){return false}}
+function hasLegacyEntry(x){return qty(x.k)>0||!!state[x.k+'|wish']||!!state[x.k+'|code']}
+function legacyRecords(){return collections.flatMap(c=>legacyCards(c).filter(hasLegacyEntry).map(x=>({...x,c})))}
+function migrateLegacy(){
+ if(!catalog)return;
+ let changed=false;
+ for(const x of legacyRecords()){
+  if(state[x.k+'|linked'])continue;
+  let printed=cleanCode(state[x.k+'|code']);
+  if(!printed)continue;
+  let matches=(catalogByGroup.get(x.c.id)||[]).filter(card=>cleanCode(card.code)===printed);
+  if(matches.length!==1)continue;
+  let real=matches[0];
+  if(qty(x.k)){
+   state[real.k]=Math.max(qty(real.k),qty(x.k));
+  }
+  if(state[x.k+'|wish'])state[real.k+'|wish']=true;
+  state[x.k+'|linked']=real.k;
+  changed=true;
+ }
+ if(changed)persist();
+}
+function syncLegacyUI(){
+ const legacy=legacyRecords(), linked=legacy.filter(x=>state[x.k+'|linked']).length, pending=legacy.length-linked;
+ byId('legacyControls').hidden=!catalog||!legacy.length;
+ byId('legacyToggle').textContent=legacyMode?'Return to verified catalog':'Review previous checklist';
+ byId('legacyToggle').setAttribute('aria-pressed',String(legacyMode));
+ byId('legacySummary').textContent=pending?pending+' previous entries need a printed-code match. '+linked+' linked.':linked+' previous entries linked by printed code.';
+ if(catalog){
+  byId('catalogMessage').textContent=legacyMode?'Previous checklist: original saved entries are preserved here. Enter an exact printed code to link an unlinked entry to the verified catalog. Linked entries are archived here; update them in the main catalog.':catalog.length.toLocaleString()+' card records matched to the reference database. Select a card image to open its original source page.'+(pending?' Your previous unmatched entries are kept separately for review.':'');
+ }
+}
+function updateRarities(){
+ const select=byId('rarityFilter'), old=select.value;
+ const names=[...new Set(collections.flatMap(c=>activeCards(c).map(x=>x.r)))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ select.replaceChildren(new Option('All rarities','all'),...names.map(r=>new Option(r,r)));
+ select.value=names.includes(old)?old:'all';
+}
 function renderStats(){
- let owned=0,duplicates=0;
- collections.forEach(c=>c.rarities.forEach(([r,n])=>{for(let i=0;i<n;i++){let q=qty(key(c,r,i));if(q>0)owned++;if(q>1)duplicates+=q-1}}));
- document.getElementById('owned').textContent=owned.toLocaleString();
- document.getElementById('missing').textContent=(total-owned).toLocaleString();
- document.getElementById('percent').textContent=(owned/total*100).toFixed(1)+'%';
- document.getElementById('progress').style.width=(owned/total*100)+'%';
- document.getElementById('overallNote').textContent=duplicates?`You have ${duplicates} duplicate card(s) recorded. Your progress counts unique cards.`:'Your checklist saves automatically in this browser on this device.';
+ let owned=0,duplicates=0,total=activeTotal();
+ collections.forEach(c=>activeCards(c).forEach(x=>{let q=qty(x.k);if(q)owned++;if(q>1)duplicates+=q-1}));
+ byId('total').textContent=total.toLocaleString();
+ byId('owned').textContent=owned.toLocaleString();
+ byId('missing').textContent=(total-owned).toLocaleString();
+ const p=total?owned/total*100:0;
+ byId('percent').textContent=p.toFixed(1)+'%';
+ byId('progress').style.width=p+'%';
+ byId('overallNote').textContent=(legacyMode?'Previous checklist totals. ':catalog?'Verified catalog totals. ':'')+(duplicates?'You have '+duplicates+' duplicate card(s) recorded. ':'')+'Progress saves in this browser; export a backup to keep it safe.';
+}
+function cardLink(url,txt,cls){const a=make('a',cls,txt);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+function renderCard(c,x){
+ const n=qty(x.k),wished=!!state[x.k+'|wish'],card=make('div','card'+(n?' owned':''));
+ const linked=!!(x.legacy&&state[x.k+'|linked']);
+ const top=make('div','cardtop');
+ top.append(make('strong','',x.r+(x.legacy?' · '+String(x.i+1).padStart(2,'0'):'')),make('span','tag',linked?'LINKED':n?'✓ HAVE':'MISSING'));
+ card.append(top);
+ if(!x.legacy){
+  const art=cardLink(x.url,undefined,'card-art');
+  art.setAttribute('aria-label','View source artwork for '+x.name+' '+x.code);
+  const fallback=()=>art.replaceChildren(make('span','art-fallback','View card artwork ↗'));
+  if(x.preview&&safeLink(x.preview)){
+   const img=make('img');img.alt=x.name+' · '+x.code;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+   img.addEventListener('error',fallback,{once:true});img.src=x.preview;art.append(img);
+  }else fallback();
+  card.append(art,make('div','card-name',x.name),make('div','printed-code',x.code));
+ }else{
+  const codeInput=make('input','codeinput');codeInput.type='text';codeInput.placeholder='Printed card code';codeInput.value=String(state[x.k+'|code']||'');codeInput.disabled=linked;
+  codeInput.setAttribute('aria-label','Printed card code for '+c.name+' '+x.r+' '+(x.i+1));
+  codeInput.addEventListener('change',()=>{const value=codeInput.value.trim();if(value)state[x.k+'|code']=value;else delete state[x.k+'|code'];migrateLegacy();save()});
+  card.append(codeInput,make('span','codehint',linked?'Linked by exact printed code.':catalog?'Enter the matching printed card code to transfer this entry.':'Enter the code printed on this card.'));
+ }
+ const actions=make('div','actions');
+ const minus=make('button','','−');minus.disabled=n===0||linked;minus.setAttribute('aria-label','Remove one copy');
+ const amount=make('span','qty',n?'Copies: '+n:'Not collected');
+ const plus=make('button','',n?'＋ Add copy':'Add to collection');plus.disabled=linked;plus.setAttribute('aria-label','Add card to collection');
+ const wish=make('button','',wished?'♥ Wishlisted':'♡ Add to wishlist');wish.disabled=linked;wish.setAttribute('aria-pressed',String(wished));wish.setAttribute('aria-label',wished?'Remove from wishlist':'Add to wishlist');
+ wish.addEventListener('click',()=>{if(state[x.k+'|wish'])delete state[x.k+'|wish'];else state[x.k+'|wish']=true;save()});
+ minus.addEventListener('click',()=>{state[x.k]=Math.max(0,qty(x.k)-1);if(!state[x.k])delete state[x.k];save()});
+ plus.addEventListener('click',()=>{state[x.k]=qty(x.k)+1;save()});
+ actions.append(minus,amount,plus);card.append(actions,wish);
+ if(!x.legacy)card.append(cardLink(x.url,'Source details ↗','source-link'));
+ return card;
 }
 function render(){
- renderStats();const root=document.getElementById('collections');root.innerHTML='';
- const q=document.getElementById('search').value.trim().toLowerCase(),status=document.getElementById('status').value,group=document.getElementById('group').value,searchMode=document.getElementById('searchMode').value,rarityFilter=document.getElementById('rarityFilter').value;
+ renderStats();syncLegacyUI();
+ const root=byId('collections');root.replaceChildren();
+ const q=norm(byId('search').value.trim()),status=byId('status').value,group=byId('group').value,searchMode=byId('searchMode').value,rarityFilter=byId('rarityFilter').value;
  let any=false;
  collections.filter(c=>group==='all'||c.group===group).forEach(c=>{
-  let allCards=[];c.rarities.forEach(([r,n])=>{for(let i=0;i<n;i++)allCards.push({r,i,k:key(c,r,i)})});
+  let allCards=activeCards(c);
+  if(legacyMode&&catalog)allCards=allCards.filter(hasLegacyEntry);
   const visible=allCards.filter(x=>{
-   const own=qty(x.k)>0, wished=!!state[x.k+'|wish'];
+   const own=qty(x.k)>0,wished=!!state[x.k+'|wish'];
    if(rarityFilter!=='all'&&x.r!==rarityFilter)return false;
    const matchesStatus=status==='all'||(status==='owned'&&own)||(status==='missing'&&!own)||(status==='wishlist'&&wished);
-   const printedCode=String(state[x.k+'|code']||'').toLowerCase();
-   const generalHay=(c.name+' '+c.group+' '+x.r+' '+x.k).toLowerCase();
-   const codeMatch=printedCode.includes(q);
-   const otherMatch=generalHay.includes(q);
-   const queryMatch=!q||(searchMode==='code'?codeMatch:(searchMode==='rarity'?otherMatch:(otherMatch||codeMatch)));
+   const printedCode=norm(x.legacy?state[x.k+'|code']:x.code);
+   const rarityHay=norm(c.name+' '+c.group+' '+x.r+' '+(x.legacy?x.k:''));
+   const generalHay=norm(rarityHay+' '+(x.name||''));
+   const queryMatch=!q||(searchMode==='code'?printedCode.includes(q):(searchMode==='rarity'?rarityHay.includes(q):(generalHay.includes(q)||printedCode.includes(q))));
    return matchesStatus&&queryMatch;
   });
   if(!visible.length)return;any=true;
   const ownedCount=allCards.filter(x=>qty(x.k)>0).length;
-  const details=document.createElement('details');details.className='collection';
-  if(q||status!=='all')details.open=true;
-  const summary=document.createElement('summary');
-  const name=document.createElement('span');name.className='summaryname';name.textContent=c.name;
-  const count=document.createElement('span');count.className='summarycount';count.textContent=ownedCount+' / '+allCards.length+' collected';
-  summary.append(name,count);details.append(summary);
-  const inside=document.createElement('div');inside.className='inside';
-  const gh=document.createElement('div');gh.className='group-title';
-  const link=document.createElement('a');link.href=c.url;link.target='_blank';link.rel='noopener';link.textContent='Official checklist ↗';
-  const info=document.createElement('span');info.className='small';info.textContent=c.group;gh.append(info,link);inside.append(gh);
-  const grid=document.createElement('div');grid.className='grid';
-  visible.forEach(x=>{
-   const n=qty(x.k),wished=!!state[x.k+'|wish'],card=document.createElement('div');card.className='card'+(n?' owned':'');
-   const top=document.createElement('div');top.className='cardtop';
-   const strong=document.createElement('strong');strong.textContent=x.r+' · '+String(x.i+1).padStart(2,'0');
-   const tag=document.createElement('span');tag.className='tag';tag.textContent=n?'✓ HAVE':'MISSING';top.append(strong,tag);
-   const codeInput=document.createElement('input');codeInput.className='codeinput';codeInput.type='text';codeInput.placeholder='Printed card code (add here)';codeInput.value=String(state[x.k+'|code']||'');codeInput.setAttribute('aria-label','Printed card code for '+c.name+' '+x.r+' '+(x.i+1));
-   codeInput.addEventListener('change',()=>{const value=codeInput.value.trim();if(value)state[x.k+'|code']=value;else delete state[x.k+'|code'];localStorage.setItem(KEY,JSON.stringify(state));render()});
-   const hint=document.createElement('span');hint.className='codehint';hint.textContent=state[x.k+'|code']?'Saved code: '+state[x.k+'|code']:'Enter the code printed on this card';
-   const actions=document.createElement('div');actions.className='actions';
-   const minus=document.createElement('button');minus.textContent='−';minus.disabled=n===0;minus.setAttribute('aria-label','Remove one copy');
-   const amount=document.createElement('span');amount.className='qty';amount.textContent=n?'Copies: '+n:'Not collected';
-   const plus=document.createElement('button');plus.textContent=n?'＋ Add copy':'Add to collection';plus.setAttribute('aria-label','Add card to collection');
-   const wish=document.createElement('button');wish.textContent=wished?'♥ Wishlisted':'♡ Add to wishlist';wish.setAttribute('aria-label',wished?'Remove from wishlist':'Add to wishlist');
-   wish.addEventListener('click',()=>{if(state[x.k+'|wish'])delete state[x.k+'|wish'];else state[x.k+'|wish']=true;save()});
-   minus.addEventListener('click',()=>{state[x.k]=Math.max(0,n-1);if(!state[x.k])delete state[x.k];save()});
-   plus.addEventListener('click',()=>{state[x.k]=n+1;save()});
-   actions.append(minus,amount,plus);card.append(top,codeInput,hint,actions,wish);grid.append(card);
-  });
-  inside.append(grid);details.append(inside);root.append(details);
+  const details=make('details','collection');details.dataset.group=c.id;
+  details.open=!!q||status!=='all'||rarityFilter!=='all'||openGroups.has(c.id);
+  const summary=make('summary');summary.append(make('span','summaryname',c.name),make('span','summarycount',ownedCount+' / '+allCards.length+' collected'));details.append(summary);
+  const inside=make('div','inside');
+  const gh=make('div','group-title');gh.append(make('span','small',c.group),cardLink(c.url,'Official checklist ↗',''));inside.append(gh);
+  const grid=make('div','grid');inside.append(grid);details.append(inside);
+  let populated=false;
+  function populate(){if(populated)return;populated=true;for(const x of visible)grid.append(renderCard(c,x))}
+  if(details.open)populate();
+  details.addEventListener('toggle',()=>{if(details.open){openGroups.add(c.id);populate()}else openGroups.delete(c.id)});
+  root.append(details);
  });
- if(!any){const e=document.createElement('div');e.className='empty';e.textContent='No cards match those filters.';root.append(e)}
+ if(!any)root.append(make('div','empty','No cards match those filters.'));
 }
-['status','group','searchMode','rarityFilter'].forEach(id=>document.getElementById(id).addEventListener('change',render));
-document.getElementById('searchButton').addEventListener('click',render);
-document.getElementById('search').addEventListener('keydown',e=>{if(e.key==='Enter')render()});
-document.getElementById('clear').addEventListener('click',()=>{if(confirm('Reset every collected card and duplicate count?')){state={};save()}});
-document.getElementById('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:1,collection:'KAYOU My Little Pony',saved:state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-kayou-mlp-collection.json';a.click();URL.revokeObjectURL(a.href)});
-document.getElementById('import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());const incoming=obj.saved||obj;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error();if(confirm('Import this backup? It will replace the current checklist.')){state=incoming;save()}}catch(err){alert('That backup file could not be read.')}e.target.value=''});
-render();
+async function loadCatalog(){
+ try{
+  const response=await fetch('./catalog.json',{cache:'no-cache'});
+  if(!response.ok)throw Error('Catalog unavailable');
+  const data=await response.json(),rows=data.cards;
+  if(!Array.isArray(rows)||rows.length!==2909)throw Error('Incomplete catalog');
+  const mapping=new Map();
+  const ids=new Set();
+  for(const row of rows){
+   if(!row.id||ids.has(row.id)||!row.name||!row.code||!row.rarity||!safeLink(row.url,'data.mlpmerch.com')||!collections.some(c=>c.id===row.group))throw Error('Invalid record');
+   ids.add(row.id);const group=mapping.get(row.group)||[];
+   group.push({...row,r:row.rarity,k:'card|'+row.id,legacy:false});mapping.set(row.group,group);
+  }
+  for(const c of collections)if((mapping.get(c.id)||[]).length!==legacyCards(c).length)throw Error('Group count mismatch');
+  catalog=rows;catalogByGroup=mapping;legacyMode=false;
+  migrateLegacy();updateRarities();render();
+ }catch(e){
+  byId('catalogMessage').textContent='The verified artwork catalog could not be loaded yet. Your existing checklist still works; refresh later to try again.';
+ }
+}
+['status','group','searchMode','rarityFilter'].forEach(id=>byId(id).addEventListener('change',render));
+byId('searchButton').addEventListener('click',render);
+byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')render()});
+byId('search').addEventListener('search',render);
+byId('legacyToggle').addEventListener('click',()=>{legacyMode=!legacyMode;openGroups.clear();byId('search').value='';byId('status').value='all';byId('group').value='all';updateRarities();render()});
+byId('clear').addEventListener('click',()=>{if(confirm('Reset all collected cards, duplicate counts, wishlists, and previous checklist entries? This cannot be undone without a backup.')){state={};legacyMode=false;updateRarities();save()}});
+byId('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:2,collection:'KAYOU My Little Pony',saved:state},null,2)],{type:'application/json'});const a=make('a');a.href=URL.createObjectURL(blob);a.download='my-kayou-mlp-collection.json';a.click();URL.revokeObjectURL(a.href)});
+byId('import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),incoming=obj.saved||obj;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error();if(confirm('Import this backup? It replaces the current checklist.')){state=Object.assign(Object.create(null),incoming);migrateLegacy();save()}}catch(err){alert('That backup file could not be read.')}e.target.value=''});
+updateRarities();render();loadCatalog();
 </script></body></html>
