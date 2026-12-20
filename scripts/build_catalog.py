@@ -52,7 +52,7 @@ def parse(soup):
         if not all([a, rarity, series, subset, code, image]):
             raise ValueError('Incomplete card tile')
         detail = safe_url(a['href'], 'data.mlpmerch.com')
-        preview = urljoin(BASE, image.get('src',''))
+        preview = urljoin(BASE, (image.get('data-original') or image.get('src','')))
         # Blogger's source-hosted thumbnails; reject unrelated or non-HTTPS links.
         host = urlparse(preview).hostname or ''
         if urlparse(preview).scheme != 'https' or not (host == 'blogger.googleusercontent.com' or host.endswith('.bp.blogspot.com')):
@@ -73,6 +73,8 @@ def main():
     if counts != EXPECTED: raise ValueError('Group counts do not match the verified index: '+str(counts))
     if len({card['id'] for card in rows}) != len(rows): raise ValueError('Duplicate record IDs')
     if any(not card['name'] or not card['code'] for card in rows): raise ValueError('Missing card name or code')
+    if any(not card['preview'] for card in rows):
+        print('Unrecognized or unavailable preview URLs:', sum(not card['preview'] for card in rows), flush=True)
     output = {'source':BASE+'/kayou-cards/','cards':rows}
     Path('catalog.json').write_text(json.dumps(output,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     print(f'Wrote {len(rows)} card records; {sum(bool(card["preview"]) for card in rows)} source thumbnails.')
