@@ -63,9 +63,11 @@ button[aria-pressed=true]{background:#ffe4ef;border-color:#dfa5be}
   <select id="group"><option value="all">All product groups</option><option>Friendship Eternal</option><option>Trading Card Game</option></select>
   <select id="searchMode" aria-label="Search field"><option value="all">Search everything</option><option value="code">Card code only</option><option value="rarity">Rarity / slot only</option></select>
   <select id="rarityFilter" aria-label="Filter by rarity"><option value="all">All rarities</option></select>
+  <select id="raritySort" aria-label="Sort by rarity"><option value="default">Sort: Default order</option><option value="high">Rarity: High to low</option><option value="low">Rarity: Low to high</option></select>
   <button class="danger" id="clear">Reset collection</button>
  </div>
  <p class="small" id="findDescription">Search by card name, printed card code or rarity. Add a matching card to your collection or wishlist.</p>
+ <p class="small" id="sortHint" hidden>Rarity sorting applies within each series. Different editions use different rarity tiers.</p>
 </section>
 <section class="panel">
  <h2 id="cardsHeading">All KAYOU My Little Pony card collections</h2>
@@ -208,15 +210,33 @@ function syncViewUI(status,found){
  else if(isWishlist)byId('viewIntro').textContent=wishlist.toLocaleString()+' card'+(wishlist===1?'':'s')+' saved to your wishlist'+(found!==wishlist?' · '+found.toLocaleString()+' shown':'')+'.';
  else byId('viewIntro').textContent='Browse 22 collections across Friendship Eternal and the Trading Card Game.';
 }
+// Use the edition-specific tier order from the set checklist. Trading Card Game
+// uses a consistent collecting order for its foil/alternate-art and base tiers.
+// This is a tier order, not a claim about precise pull rates.
+function rarityKey(r){const v=String(r||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');return v.includes('※')?'※'+v.replace(/※/g,''):v}
+const TCG_RARITY_ORDER=['※RR','※CR','※GR','※ER','※SPR','RR','CR','GR','SR','ER','SPR','U','C'];
+function sortCardsByRarity(c,cards,mode){
+ if(mode!=='high'&&mode!=='low')return cards;
+ const tiers=c.group==='Trading Card Game'?TCG_RARITY_ORDER:c.rarities.map(([r])=>rarityKey(r));
+ const rank=new Map(tiers.map((r,i)=>[r,i]));
+ return [...cards].sort((a,b)=>{
+  const x=rank.get(rarityKey(a.r)),y=rank.get(rarityKey(b.r));
+  if(x===undefined)return y===undefined?0:1;
+  if(y===undefined)return -1;
+  return mode==='high'?x-y:y-x;
+ });
+}
 function render(){
  renderStats();syncLegacyUI();
+ const raritySort=byId('raritySort').value;
+ byId('sortHint').hidden=raritySort==='default';
  const root=byId('collections');root.replaceChildren();
  const q=norm(byId('search').value.trim()),status=byId('status').value,group=byId('group').value,searchMode=byId('searchMode').value,rarityFilter=byId('rarityFilter').value;
  let any=false,found=0;
  collections.filter(c=>group==='all'||c.group===group).forEach(c=>{
   let allCards=activeCards(c);
   if(legacyMode&&catalog)allCards=allCards.filter(hasLegacyEntry);
-  const visible=allCards.filter(x=>{
+  const filtered=allCards.filter(x=>{
    const own=qty(x.k)>0,wished=!!state[x.k+'|wish'];
    if(rarityFilter!=='all'&&x.r!==rarityFilter)return false;
    const matchesStatus=status==='all'||(status==='owned'&&own)||(status==='missing'&&!own)||(status==='wishlist'&&wished);
@@ -226,6 +246,7 @@ function render(){
    const queryMatch=!q||(searchMode==='code'?printedCode.includes(q):(searchMode==='rarity'?rarityHay.includes(q):(generalHay.includes(q)||printedCode.includes(q))));
    return matchesStatus&&queryMatch;
   });
+  const visible=sortCardsByRarity(c,filtered,raritySort);
   if(!visible.length)return;any=true;found+=visible.length;
   const ownedCount=allCards.filter(x=>qty(x.k)>0).length;
   const details=make('details','collection');details.dataset.group=c.id;
@@ -279,6 +300,7 @@ byId('browseView').addEventListener('click',()=>showView('all'));
 byId('collectionView').addEventListener('click',()=>showView('owned'));
 byId('wishlistView').addEventListener('click',()=>showView('wishlist'));
 ['status','group','searchMode','rarityFilter'].forEach(id=>byId(id).addEventListener('change',render));
+byId('raritySort').addEventListener('change',()=>{try{localStorage.setItem(KEY+'_rarity_sort',byId('raritySort').value)}catch(e){}render()});
 byId('searchButton').addEventListener('click',render);
 byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')render()});
 byId('search').addEventListener('search',render);
@@ -286,6 +308,7 @@ byId('legacyToggle').addEventListener('click',()=>{legacyMode=!legacyMode;openGr
 byId('clear').addEventListener('click',()=>{if(confirm('Reset all collected cards, duplicate counts, wishlists, and previous checklist entries? This cannot be undone without a backup.')){state={};legacyMode=false;updateRarities();save()}});
 byId('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:2,collection:'KAYOU My Little Pony',saved:state},null,2)],{type:'application/json'});const a=make('a');a.href=URL.createObjectURL(blob);a.download='my-kayou-mlp-collection.json';a.click();URL.revokeObjectURL(a.href)});
 byId('import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),incoming=obj.saved||obj;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error();if(confirm('Import this backup? It replaces the current checklist.')){state=Object.assign(Object.create(null),incoming);migrateLegacy();save()}}catch(err){alert('That backup file could not be read.')}e.target.value=''});
+try{const savedSort=localStorage.getItem(KEY+'_rarity_sort');if(['default','high','low'].includes(savedSort))byId('raritySort').value=savedSort}catch(e){}
 const requestedView=new URLSearchParams(location.search).get('view');
 if(requestedView==='collection')byId('status').value='owned';
 if(requestedView==='wishlist')byId('status').value='wishlist';
