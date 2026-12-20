@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<title>Pony Card Vault</title><link rel="stylesheet" href="vault-v3.css?v=scanner4">
+<title>Pony Card Vault</title><link rel="stylesheet" href="vault-v3.css?v=visual1">
 </head><body>
 <header class="app-header"><div class="brand"><div class="brandmark"><span>♡</span></div><div><h1>Pony Card Vault</h1><p>KAYOU collection tracker</p></div></div><button class="pill icon-button" id="themeToggle" aria-label="Toggle light or dark mode">☾</button></header>
 <main>
@@ -43,12 +43,12 @@
   <div id="collections"></div>
 </section>
 <section id="scanPage" class="page" hidden>
- <div class="page-title"><div><p class="eyebrow">FIND A CARD</p><h2>Scan a card code</h2><p class="muted">Photograph the printed code, or take a full-card photo. The scanner automatically checks several enhanced views.</p></div></div>
- <section class="panel scan-panel"><div class="scanner-frame"><div class="scanner-corners">◎</div><p id="scanStatus" role="status">Position the printed code in the photo.</p><div id="scanPreviewWrap" hidden><img id="scanPreview" hidden alt="Card code scan preview"><div id="cropBox" hidden></div></div><p id="cropHint" class="muted" hidden>Drag a box around the complete printed card code. Then tap Scan selected area.</p></div>
+ <div class="page-title"><div><p class="eyebrow">FIND A CARD</p><h2>Scan a card</h2><p id="scanIntro" class="muted">Take a full-card photo to find matching artwork in the catalog.</p></div></div>
+ <section class="panel scan-panel"><div class="scanner-frame"><div class="scanner-corners">◎</div><p id="scanStatus" role="status">Take a photo of the whole card.</p><div id="scanPreviewWrap" hidden><img id="scanPreview" hidden alt="Card photo preview"><div id="cropBox" hidden></div></div><p id="cropHint" class="muted" hidden>Drag a box around the complete printed card code. Then tap Scan selected area.</p></div>
  <div class="scan-buttons"><label class="primary button-label">Take a photo<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden></label><label class="secondary button-label">Choose a photo<input id="photoInput" type="file" accept="image/*" hidden></label></div>
- <p class="muted">For the best results, fill the photo with the code, hold your phone steady, and avoid glare. Recognition runs on your device; your photo is not uploaded.</p><label>Code position in your photo<select id="scanRegion"><option value="auto">Auto — locate card and printed code</option><option value="selected">My selected code area</option><option value="full">Whole photo</option><option value="bottom">Bottom of photo</option><option value="top">Top of photo</option><option value="center">Center of photo</option><option value="left">Left side</option><option value="right">Right side</option></select></label><div class="button-row"><button class="secondary" id="rotateScan" disabled>Rotate photo ↻</button><button class="secondary" id="rescan" disabled>Scan again</button><button class="secondary" id="focusCode" disabled>Select code area</button><button class="primary" id="focusApply" hidden disabled>Scan selected area</button></div>
- <div id="scanZoomWrap" hidden><p class="muted">Zoomed code area</p><img id="scanZoom" alt="Zoomed area of your card code"></div><label>Recognized or manually entered code<input type="text" id="scanCode" placeholder="e.g. MLPME04-R-001L1" autocomplete="off" spellcheck="false"></label>
- <div class="button-row"><button class="primary" id="scanFind">Find this card</button><button class="secondary" id="scanCancel" hidden>Cancel scan</button></div><div id="scanMatches" class="notice" hidden></div><details id="rawScanDetails" hidden><summary>View the text read from your photo</summary><p id="rawScanText" style="white-space:pre-wrap;overflow-wrap:anywhere"></p></details>
+ <p class="muted">Keep the entire card visible, hold your phone steady, and avoid flash glare. Your photo is analyzed on your device and isn't uploaded.</p><label>Scan method<select id="scanMode"><option value="visual">Match card artwork (recommended)</option><option value="code">Read printed code</option></select></label><label id="scanRegionWrap" hidden>Code position in your photo<select id="scanRegion"><option value="auto">Auto — locate card and printed code</option><option value="selected">My selected code area</option><option value="full">Whole photo</option><option value="bottom">Bottom of photo</option><option value="top">Top of photo</option><option value="center">Center of photo</option><option value="left">Left side</option><option value="right">Right side</option></select></label><div class="button-row"><button class="secondary" id="rotateScan" disabled>Rotate photo ↻</button><button class="secondary" id="rescan" disabled>Scan again</button><button class="secondary" id="focusCode" disabled>Select card area</button><button class="primary" id="focusApply" hidden disabled>Scan selected card</button></div>
+ <div id="scanZoomWrap" hidden><p class="muted" id="scanZoomLabel">Detected card area</p><img id="scanZoom" alt="Detected card or code area"></div><div id="scanMatches" class="notice" hidden></div><label>Recognized or manually entered code<input type="text" id="scanCode" placeholder="e.g. MLPME04-R-001L1" autocomplete="off" spellcheck="false"></label>
+ <div class="button-row"><button class="primary" id="scanFind">Find this card</button><button class="secondary" id="scanCancel" hidden>Cancel scan</button></div><details id="rawScanDetails" hidden><summary>View the text read from your photo</summary><p id="rawScanText" style="white-space:pre-wrap;overflow-wrap:anywhere"></p></details>
  </section>
 </section>
 <section id="statsPage" class="page" hidden>
@@ -79,5 +79,6 @@
 <dialog id="dialog"><div class="dialog-head"><h2 id="dialogTitle"></h2><button class="icon-button" id="closeDialog" aria-label="Close dialog">×</button></div><div id="dialogBody"></div></dialog>
 <div id="printArea" aria-hidden="true"></div>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
-<script defer src="vault-v3.js?v=scanner4"></script>
+<script defer src="visual-match.js?v=visual1"></script>
+<script defer src="vault-v3.js?v=visual1"></script>
 </body></html>

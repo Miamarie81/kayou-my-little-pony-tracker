@@ -157,7 +157,7 @@ function renderHome(){
  byId('homeSyncStatus').textContent=activeUser?(cloudLast?'Cloud sync: '+cloudLast:'Signed in; your private vault will sync.'):'Sign in to sync your collection securely across devices.';
 }
 function resetFilters(render=true){
- scanExactCode='';
+ scanExactCode='';scanExactId='';
  byId('search').value='';selectedSearch='';byId('editionFilter').value='all';byId('seriesFilter').value='all';byId('rarityFilter').value='all';byId('characterFilter').value='';byId('categoryFilter').value='all';byId('statusFilter').value='all';binderPage=0;if(render)renderLibrary();
 }
 function updateOptions(){
@@ -176,6 +176,7 @@ function filteredGroups(){
    if(!statusMatch(x)||r!=='all'&&x.r!==r||(cat!=='all'&&view!=='browse'&&state[x.k+'|category']!==cat))return false;
    const name=norm(x.name||''),code=norm(x.code||state[x.k+'|code']||'');
    if(character&&!name.includes(character))return false;
+   if(scanExactId)return x.id===scanExactId;
    if(scanExactCode)return x.code===scanExactCode;
    return !q||norm(c.name+' '+x.r+' '+name+' '+code).includes(q)||clean(code).replace(/[^A-Z0-9]/g,'').includes(clean(q).replace(/[^A-Z0-9]/g,''))&&/[A-Z0-9]/i.test(q)
   });
@@ -205,7 +206,7 @@ function renderLibrary(){
   let populated=false;const pop=()=>{if(populated)return;populated=true;visible.forEach(x=>grid.append(renderCard(c,x)))};if(details.open)pop();details.addEventListener('toggle',()=>{if(details.open){openGroups.add(c.id);pop()}else openGroups.delete(c.id)});root.append(details);
  }
 }
-function findCards(){scanExactCode='';selectedSearch=byId('search').value;openGroups.clear();binderPage=0;renderLibrary()}
+function findCards(){scanExactCode='';scanExactId='';selectedSearch=byId('search').value;openGroups.clear();binderPage=0;renderLibrary()}
 byId('searchButton').onclick=findCards;byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')findCards()});byId('search').addEventListener('search',findCards);
 for(const id of ['editionFilter','seriesFilter','rarityFilter','characterFilter','categoryFilter','statusFilter'])byId(id).addEventListener('change',()=>{if(id==='editionFilter')byId('seriesFilter').value='all';binderPage=0;renderLibrary()});
 byId('raritySort').onchange=()=>{sortMode=byId('raritySort').value;write(KEY+'_rarity_sort',sortMode);binderPage=0;renderLibrary()};
@@ -230,7 +231,10 @@ function renderRecap(){
 byId('recapDate').value=localDay().slice(0,7);byId('recapMode').onchange=()=>{const mode=byId('recapMode').value;byId('recapDate').type=mode==='year'?'number':'month';byId('recapDate').value=mode==='year'?localDay().slice(0,4):localDay().slice(0,7);if(mode==='year'){byId('recapDate').min='2000';byId('recapDate').max='2100'}else{byId('recapDate').removeAttribute('min');byId('recapDate').removeAttribute('max')}renderRecap()};byId('recapDate').onchange=renderRecap;
 function validateCatalog(data){
  if(!Array.isArray(data?.cards)||data.cards.length<2909)throw Error('Incomplete catalog');
- const rows=data.cards,ids=new Set(),groupMap=new Map();for(const r of rows){if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name||typeof r.code!=='string'||!r.code||typeof r.rarity!=='string'||!r.rarity||typeof r.group!=='string'||!safeURL(r.url,['data.mlpmerch.com']))throw Error('Invalid card catalog');ids.add(r.id);const a=groupMap.get(r.group)||[];a.push({...r,r:r.rarity,k:'card|'+r.id,legacy:false});groupMap.set(r.group,a)}
+ // Two source images were paired to opposite printed codes. Correct only the verified swapped filenames.
+ const fixA=data.cards.find(x=>x.id==='kcfecfmes4sr003l2'),fixB=data.cards.find(x=>x.id==='kcfecfmes4sr023l2');
+ const swapped=fixA&&fixB&&fixA.preview?.endsWith('S4-SR-023L2.jpg')&&fixB.preview?.endsWith('S4-SR-003L2.jpg');
+ const rows=swapped?data.cards.map(x=>x.id===fixA.id?{...x,preview:fixB.preview}:x.id===fixB.id?{...x,preview:fixA.preview}:x):data.cards,ids=new Set(),groupMap=new Map();for(const r of rows){if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name||typeof r.code!=='string'||!r.code||typeof r.rarity!=='string'||!r.rarity||typeof r.group!=='string'||!safeURL(r.url,['data.mlpmerch.com']))throw Error('Invalid card catalog');ids.add(r.id);const a=groupMap.get(r.group)||[];a.push({...r,r:r.rarity,k:'card|'+r.id,legacy:false});groupMap.set(r.group,a)}
  for(const b of BASE_COLLECTIONS){if((groupMap.get(b.id)||[]).length<b.rarities.reduce((n,x)=>n+x[1],0))throw Error('Previous series missing');}
  if(catalog&&catalog.some(c=>!ids.has(c.id)))throw Error('Previous card IDs missing');
  return {rows,groupMap};
@@ -458,6 +462,17 @@ function makeCodeMatcher(rows){
 }
 
 
+function fitScanEdge(points){
+ const fit=p=>{let sx=0,sy=0,sxx=0,sxy=0;for(const [x,y] of p){sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}const n=p.length,den=n*sxx-sx*sx,a=Math.abs(den)>1e-8?(n*sxy-sx*sy)/den:0;return [a,(sy-a*sx)/n]};
+ if(points.length<5)return null;let ab=fit(points);const ds=points.map(([x,y])=>Math.abs(y-ab[0]*x-ab[1])).sort((a,b)=>a-b),lim=Math.max(1.7,ds[Math.floor(ds.length*.65)]*2.5);const clean=points.filter(([x,y])=>Math.abs(y-ab[0]*x-ab[1])<=lim);return clean.length>=5?fit(clean):ab;
+}
+function scanQuad(rowL,rowR,colT,colB,left,right,top,bottom,W,H){const l=[],r=[],t=[],b=[],w=right-left,h=bottom-top;
+ for(let y=Math.round(top+h*.14);y<top+h*.86;y++)if(rowR[y]-rowL[y]>w*.65){l.push([y,rowL[y]]);r.push([y,rowR[y]])}
+ for(let x=Math.round(left+w*.14);x<left+w*.86;x++)if(colB[x]-colT[x]>h*.65){t.push([x,colT[x]]);b.push([x,colB[x]])}
+ const L=fitScanEdge(l),R=fitScanEdge(r),T=fitScanEdge(t),B=fitScanEdge(b);if(!L||!R||!T||!B)return null;
+ const intersect=([a,z],[c,d])=>{const x=(a*d+z)/(1-a*c),y=c*x+d;return [x/W,y/H]};const q=[intersect(L,T),intersect(R,T),intersect(R,B),intersect(L,B)];
+ if(q.some(p=>p.some(v=>!Number.isFinite(v)||v<-.025||v>1.025)))return null;return q.map(p=>p.map(v=>Math.max(0,Math.min(1,v))));
+}
 function detectCardRect(pixels,W,H){
  const n=W*H,border=[];for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2)if(x<3||y<3||x>=W-3||y>=H-3){const i=(y*W+x)*4;border.push([pixels[i],pixels[i+1],pixels[i+2]])}
  const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]||0,bg=[0,1,2].map(c=>median(border.map(x=>x[c]))),bl=.299*bg[0]+.587*bg[1]+.114*bg[2];
@@ -478,10 +493,10 @@ function detectCardRect(pixels,W,H){
    if(tail<n*.055||w<W*.2||h<H*.2||cover<.53||ratio<.40||ratio>2.4||area>n*.96)continue;
    const aspect=Math.min(Math.abs(Math.log(ratio/.71)),Math.abs(Math.log(ratio/1.41)));
    const edgePenalty=(left< W*.025?1:0)+(right>W*.975?1:0)+(top<H*.025?1:0)+(bottom>H*.975?1:0);const score=tail/n*1.4+cover*1.2-aspect*1.25-edgePenalty*.7+(cfg.kind==='light'?.35:0);
-   if(!best||score>best.score){const rowL=new Int32Array(H).fill(W),rowR=new Int32Array(H).fill(-1),colB=new Int32Array(W).fill(-1);for(let k=0;k<tail;k++){const q=queue[k],xx=q%W,yy=Math.floor(q/W);rowL[yy]=Math.min(rowL[yy],xx);rowR[yy]=Math.max(rowR[yy],xx);colB[xx]=Math.max(colB[xx],yy)}
+   if(!best||score>best.score){const rowL=new Int32Array(H).fill(W),rowR=new Int32Array(H).fill(-1),colB=new Int32Array(W).fill(-1),colT=new Int32Array(W).fill(H);for(let k=0;k<tail;k++){const q=queue[k],xx=q%W,yy=Math.floor(q/W);rowL[yy]=Math.min(rowL[yy],xx);rowR[yy]=Math.max(rowR[yy],xx);colB[xx]=Math.max(colB[xx],yy);colT[xx]=Math.min(colT[xx],yy)}
     const ls=[],rs=[];for(let yy=Math.round(top+.10*h);yy<Math.round(top+.90*h);yy++){if(rowR[yy]-rowL[yy]>w*.6){ls.push(rowL[yy]);rs.push(rowR[yy])}}ls.sort((a,b)=>a-b);rs.sort((a,b)=>a-b);const L=ls.length?ls[Math.floor(ls.length*.12)]:left,R=rs.length?rs[Math.floor(rs.length*.88)]:right,ww=R-L+1;
     const bottomRows=[];for(let xx=Math.round(L+ww*.64);xx<=Math.min(W-1,Math.round(L+ww*.94));xx++)if(colB[xx]>top+h*.75)bottomRows.push(colB[xx]);
-    const lower=bottomRows.length?median(bottomRows):bottom;best={score,x:L/W,y:top/H,w:ww/W,h:h/H,bottomRight:lower/H,aspectRatio:ww/h};
+    const lower=bottomRows.length?median(bottomRows):bottom;best={score,x:L/W,y:top/H,w:ww/W,h:h/H,bottomRight:lower/H,aspectRatio:ww/h,quad:scanQuad(rowL,rowR,colT,colB,left,right,top,bottom,W,H)};
    }
   }
  }
@@ -539,8 +554,8 @@ function loadOCR(){
  s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);ocrLoading=null;reject(Error('Text recognition could not load'))};document.head.append(s)});return ocrLoading
 }
 function getMatcher(){if(matcherCatalog!==catalog||!matcherCache){matcherCatalog=catalog;matcherCache=makeCodeMatcher(catalog||[])}return matcherCache}
-let scanExactCode='';
-function jumpToCode(code,exact=false){legacyMode=false;navigate('browse',{keepFilters:false});byId('search').value=code;selectedSearch=code;scanExactCode=exact?code:'';renderLibrary()}
+let scanExactCode='',scanExactId='';
+function jumpToCode(code,exact=false){scanExactId='';legacyMode=false;navigate('browse',{keepFilters:false});byId('search').value=code;selectedSearch=code;scanExactCode=exact?code:'';renderLibrary()}
 function showScanMatches(results,text,complete=true){
  const list=[...results.values()].sort((a,b)=>a.score-b.score||b.hits-a.hits||b.key.length-a.key.length||a.code.localeCompare(b.code));
  const best=list[0],wrap=byId('scanMatches');wrap.replaceChildren();wrap.hidden=false;byId('rawScanText').textContent=String(text||'').trim().slice(0,1800)||'No readable text was detected.';byId('rawScanDetails').hidden=!complete;
@@ -589,15 +604,15 @@ function improveImage(source,region,style){
  const p=i*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}
  ctx.putImageData(im,0,0);return c
 }
-function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan').disabled=b||!scanSource;byId('rotateScan').disabled=b||!scanSource;byId('scanRegion').disabled=b;byId('focusCode').disabled=b||!scanSource;byId('focusApply').disabled=b||!manualCrop;}
-function setCropMode(on){focusMode=on;byId('scanPreviewWrap').classList.toggle('crop-active',on);byId('cropHint').hidden=!on;byId('focusApply').hidden=!on;byId('focusCode').textContent=on?'Done selecting':'Select code area';drawCropBox()}
+function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan').disabled=b||!scanSource;byId('rotateScan').disabled=b||!scanSource;byId('scanRegion').disabled=b;byId('scanMode').disabled=b;byId('focusCode').disabled=b||!scanSource;byId('focusApply').disabled=b||!manualCrop;}
+function setCropMode(on){focusMode=on;byId('scanPreviewWrap').classList.toggle('crop-active',on);byId('cropHint').hidden=!on;byId('focusApply').hidden=!on;byId('focusCode').textContent=on?'Done selecting':(isVisualMode()?'Select card area':'Select code area');drawCropBox()}
 function drawCropBox(){const el=byId('cropBox');el.hidden=!manualCrop;if(manualCrop){el.style.left=manualCrop[0]*100+'%';el.style.top=manualCrop[1]*100+'%';el.style.width=manualCrop[2]*100+'%';el.style.height=manualCrop[3]*100+'%'}byId('focusApply').disabled=!manualCrop||scanActive;}
 function cropPoint(e){const r=byId('scanPreview').getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]}
-const cropWrap=byId('scanPreviewWrap');cropWrap.addEventListener('pointerdown',e=>{if(!focusMode||scanActive)return;e.preventDefault();cropStart=cropPoint(e);cropWrap.setPointerCapture(e.pointerId);manualCrop=[...cropStart,.005,.005];drawCropBox()});cropWrap.addEventListener('pointermove',e=>{if(!cropStart||!focusMode||scanActive)return;const p=cropPoint(e);manualCrop=[Math.min(cropStart[0],p[0]),Math.min(cropStart[1],p[1]),Math.abs(p[0]-cropStart[0]),Math.abs(p[1]-cropStart[1])];drawCropBox()});function endCrop(){if(!cropStart)return;cropStart=null;if(manualCrop[2]<.018||manualCrop[3]<.008){manualCrop=null;toast('Drag a box around the whole printed code.')}else byId('scanRegion').value='selected';drawCropBox()};cropWrap.addEventListener('pointerup',endCrop);cropWrap.addEventListener('pointercancel',endCrop);byId('focusCode').onclick=()=>setCropMode(!focusMode);byId('focusApply').onclick=()=>{if(!manualCrop)return;byId('scanRegion').value='selected';setCropMode(false);runScan()};
+const cropWrap=byId('scanPreviewWrap');cropWrap.addEventListener('pointerdown',e=>{if(!focusMode||scanActive)return;e.preventDefault();cropStart=cropPoint(e);cropWrap.setPointerCapture(e.pointerId);manualCrop=[...cropStart,.005,.005];drawCropBox()});cropWrap.addEventListener('pointermove',e=>{if(!cropStart||!focusMode||scanActive)return;const p=cropPoint(e);manualCrop=[Math.min(cropStart[0],p[0]),Math.min(cropStart[1],p[1]),Math.abs(p[0]-cropStart[0]),Math.abs(p[1]-cropStart[1])];drawCropBox()});function endCrop(){if(!cropStart)return;cropStart=null;if(manualCrop[2]<.018||manualCrop[3]<.008){manualCrop=null;toast(isVisualMode()?'Drag a box around the entire card.':'Drag a box around the whole printed code.')}else byId('scanRegion').value='selected';drawCropBox()};cropWrap.addEventListener('pointerup',endCrop);cropWrap.addEventListener('pointercancel',endCrop);byId('focusCode').onclick=()=>setCropMode(!focusMode);byId('focusApply').onclick=()=>{if(!manualCrop)return;byId('scanRegion').value='selected';setCropMode(false);runScan()};
 function updatePreview(c){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}byId('scanPreview').src=c.toDataURL('image/jpeg',.8);byId('scanPreview').hidden=false;byId('scanPreviewWrap').hidden=false;drawCropBox()}
-async function runScan(){
+async function runCodeScan(){
  if(!scanSource||scanActive)return;if(!catalog){byId('scanStatus').textContent='Wait for the card catalog to finish loading, then retry.';return}
- const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanZoomWrap').hidden=true;byId('scanStatus').textContent='Loading text recognition…';byId('scanCode').value='';
+ const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanZoomWrap').hidden=true;byId('scanZoomLabel').textContent='Zoomed code area';byId('scanStatus').textContent='Loading text recognition…';byId('scanCode').value='';
  const region=byId('scanRegion').value,results=new Map();let allText='',ownWorker=null,oriented;
  try{
   oriented=orientImage(scanSource,scanRotation);updatePreview(oriented);await loadOCR();if(token!==scanToken)return;
@@ -630,6 +645,67 @@ async function runScan(){
  }catch(e){if(token===scanToken){byId('scanStatus').textContent='Recognition could not finish. Retry or enter the code manually.';if(results.size)showScanMatches(results,allText,true);toast('Scanning unavailable — manual search still works.')}}
  finally{if(ownWorker){try{await ownWorker.terminate()}catch(e){}if(worker===ownWorker)worker=null}if(oriented)oriented.width=oriented.height=1;if(token===scanToken)setScanBusy(false)}
 }
+
+let visualIndexPromise=null,visualReferenceCache=new Map(),visualUnavailable=new Set(),visualRateLimited=false,visualController=null;
+function isVisualMode(){return byId('scanMode').value==='visual'}
+function refreshScanMode(){
+ const imageMode=isVisualMode();byId('scanRegionWrap').hidden=imageMode;byId('focusApply').textContent=imageMode?'Scan selected card':'Scan selected code';
+ byId('cropHint').textContent=imageMode?'Drag a box around the entire card, then scan the selected area.':'Drag a box around the complete printed code, then scan the selected area.';
+ byId('scanIntro').textContent=imageMode?'Take a full-card photo. The scanner compares the card artwork against the catalog and shows the closest reference images.':'Photograph the printed card code for text recognition and code matching.';
+ if(!scanActive)setCropMode(false);byId('scanStatus').textContent=scanSource?'Ready to scan again.':'Take a photo of the whole card.';
+}
+byId('scanMode').onchange=()=>{manualCrop=null;byId('scanRegion').value='auto';byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanZoomWrap').hidden=true;refreshScanMode()};
+async function visualIndex(){
+ if(visualIndexPromise)return visualIndexPromise;
+ visualIndexPromise=(async()=>{
+  const m=await requestJson('./visual-index-manifest.json',14000);if(m.version!==1||!Array.isArray(m.parts))throw Error('Invalid visual index');
+  const parts=await Promise.allSettled(m.parts.filter(p=>/^visual-index-[0-9]{2}\.json$/.test(p)).map(p=>requestJson('./'+p,20000)));
+  for(const part of parts)if(part.status==='fulfilled'&&Array.isArray(part.value))for(const r of part.value){if(!Array.isArray(r)||typeof r[0]!=='string')continue;const bytes=PonyVisual.decode(r[2]);if(bytes)visualReferenceCache.set(r[0],{id:r[0],hash:r[1],norm:PonyVisual.normalize(bytes)})}
+  if(!visualReferenceCache.size)throw Error('Visual index unavailable');return m;
+ })().catch(e=>{visualIndexPromise=null;throw e});return visualIndexPromise;
+}
+function visualEntries(rows){return rows.map(r=>visualReferenceCache.get(r.id)).filter((e,i)=>e&&e.hash===PonyVisual.hashUrl(rows[i].preview||''))}
+function openVisualCard(card){
+ legacyMode=false;navigate('browse',{keepFilters:false});resetFilters(false);byId('search').value=card.code||card.name;selectedSearch=card.code||card.name;scanExactId=card.id;scanExactCode='';renderLibrary();
+}
+function showVisualMatches(ranked,total,compared,building=false){
+ const wrap=byId('scanMatches');wrap.replaceChildren();wrap.hidden=false;byId('rawScanDetails').hidden=true;
+ const best=ranked[0];byId('scanStatus').textContent=building?'Comparing remaining reference photos…':best?'Review closest artwork matches':'No visual match available';
+ wrap.append(make('p','visual-count','Compared '+fmt(compared)+' of '+fmt(total)+' catalog cards'+(building?' · loading remaining references…':compared<total?' · some reference images unavailable':'')+'.'));
+ if(!best){wrap.append(make('p','muted','The image index could not be read. Try the printed-code mode or manual search.'));return}
+ wrap.append(make('p','muted',best.score>62?'No strong match. These are the closest available images; try a clearer photo or check the printed code.':'Compare the artwork, edition and printed code before choosing. Similar-looking card variants may appear together.'));
+ const grid=make('div','visual-result-list');for(const [i,result] of ranked.entries()){
+  const row=catalog.find(x=>x.id===result.id);if(!row)continue;const b=make('button','visual-result');b.type='button';
+  const img=make('img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';if(row.preview&&safeURL(row.preview,['blogger.googleusercontent.com','.bp.blogspot.com']))img.src=row.preview;
+  const info=make('span','visual-info');info.append(make('span','visual-rank',i===0?'Closest image match':'Similar artwork'),make('strong','',row.name),make('span','',row.series+' · '+row.subset+' · '+row.rarity),make('span','code',row.code),make('span','visual-open','Review card ›'));b.append(img,info);b.onclick=()=>openVisualCard(row);grid.append(b)
+ }
+ wrap.append(grid);if(compared<total&&!building){const p=make('p','muted','Unavailable reference photos can be compared when they become accessible. You can also search using the printed code.');wrap.append(p)}
+}
+async function loadMissingVisual(rows,token,progress){
+ if(visualRateLimited)return;const missing=rows.filter(r=>{const e=visualReferenceCache.get(r.id);return (!e||e.hash!==PonyVisual.hashUrl(r.preview||''))&&!visualUnavailable.has(r.id)&&safeURL(r.preview,['blogger.googleusercontent.com','.bp.blogspot.com'])}).slice(0,70);
+ let i=0,done=0,stop=false;const control=new AbortController();visualController=control;
+ const get=async()=>{while(i<missing.length&&!stop&&token===scanToken){const r=missing[i++];try{
+  const response=await fetch(r.preview,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:control.signal});if(response.status===429){visualRateLimited=true;stop=true;control.abort();break}if(!response.ok)throw Error('Image unavailable');const blob=await response.blob();const im=await decodeScanImage(blob);try{const f=PonyVisual.signature(im);visualReferenceCache.set(r.id,{id:r.id,hash:PonyVisual.hashUrl(r.preview),norm:PonyVisual.normalize(f)})}finally{im.close?.()}
+ }catch(e){if(!control.signal.aborted)visualUnavailable.add(r.id)}finally{done++;if(token===scanToken)progress(done,missing.length)}}};
+ const deadline=setTimeout(()=>{stop=true;control.abort()},18000);try{await Promise.all([get(),get(),get()])}finally{clearTimeout(deadline);if(visualController===control)visualController=null}
+}
+async function runVisualScan(){
+ if(!scanSource||scanActive)return;if(!catalog){byId('scanStatus').textContent='Wait for the card catalog to load, then scan again.';return}
+ const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanZoomWrap').hidden=true;byId('scanCode').value='';
+ let oriented,queries;
+ try{
+  byId('scanStatus').textContent='Finding the card artwork…';oriented=orientImage(scanSource,scanRotation);updatePreview(oriented);
+  const rect=manualCrop?null:findCardRect(oriented);queries=PonyVisual.queries(oriented,rect,manualCrop);byId('scanZoomLabel').textContent='Detected card area';byId('scanZoom').src=queries.preview.toDataURL('image/jpeg',.90);byId('scanZoomWrap').hidden=false;
+  byId('scanStatus').textContent='Loading visual reference index…';await visualIndex();if(token!==scanToken)return;
+  let entries=visualEntries(catalog);byId('scanStatus').textContent='Comparing '+fmt(entries.length)+' reference cards…';await new Promise(r=>setTimeout(r,0));if(token!==scanToken)return;
+  let ranked=PonyVisual.rank(queries.variants,entries,8);showVisualMatches(ranked,catalog.length,entries.length,entries.length<catalog.length&&!visualRateLimited);
+  if(entries.length<catalog.length&&!visualRateLimited){await loadMissingVisual(catalog,token,(n,total)=>{if(token===scanToken)byId('scanStatus').textContent='Checking remaining artwork · '+n+' / '+total});if(token!==scanToken)return;entries=visualEntries(catalog);ranked=PonyVisual.rank(queries.variants,entries,8)}
+  showVisualMatches(ranked,catalog.length,entries.length,false);
+ }catch(e){if(token===scanToken){byId('scanStatus').textContent='Visual comparison could not finish.';byId('scanMatches').hidden=false;byId('scanMatches').textContent='Try scanning again or switch to printed-code recognition.'}}
+ finally{if(queries?.preview)queries.preview.width=queries.preview.height=1;if(oriented)oriented.width=oriented.height=1;if(token===scanToken)setScanBusy(false)}
+}
+function runScan(){return isVisualMode()?runVisualScan():runCodeScan()}
+
 async function scanPhoto(file){
  if(!file)return;if(scanActive){toast('Cancel the current scan first.');return}
  if((file.type&&!file.type.startsWith('image/'))||file.size>30000000){toast('Choose a photo under 30 MB.');return}
@@ -638,12 +714,12 @@ async function scanPhoto(file){
  catch(e){if(token===scanToken){setScanBusy(false);byId('scanStatus').textContent='Could not open that photo. Choose a JPEG or PNG, or use the onscreen camera option.'}}
 }
 for(const id of ['cameraInput','photoInput'])byId(id).onchange=e=>{scanPhoto(e.target.files[0]);e.target.value=''};
-byId('scanCancel').onclick=async()=>{scanToken++;const w=worker;worker=null;setScanBusy(false);byId('scanStatus').textContent='Scan canceled. You can retry the same photo.';if(w)try{await w.terminate()}catch(e){}};
+byId('scanCancel').onclick=async()=>{scanToken++;visualController?.abort();const w=worker;worker=null;setScanBusy(false);byId('scanStatus').textContent='Scan canceled. You can retry the same photo.';if(w)try{await w.terminate()}catch(e){}};
 byId('rotateScan').onclick=()=>{if(!scanSource||scanActive)return;scanRotation=(scanRotation+90)%360;manualCrop=null;setCropMode(false);byId('scanRegion').value='auto';const c=orientImage(scanSource,scanRotation);updatePreview(c);c.width=c.height=1;byId('scanStatus').textContent='Photo rotated. Tap Scan again.'};
 byId('rescan').onclick=runScan;
-byId('scanRegion').onchange=()=>{if(byId('scanRegion').value==='selected'&&!manualCrop){setCropMode(true);toast('Select a box around the code first.')}};
+byId('scanRegion').onchange=()=>{if(byId('scanRegion').value==='selected'&&!manualCrop){setCropMode(true);toast(isVisualMode()?'Select a box around the card first.':'Select a box around the code first.')}};
 byId('scanFind').onclick=()=>{const code=byId('scanCode').value.trim();if(!code){toast('Enter or scan a card code first.');return}const found=getMatcher().find(code);if(found.length&&found[0].score===0&&found[0].code===code){jumpToCode(code,true);return}if(found.length){showScanMatches(new Map(found.map(x=>[x.code,{...x,hits:1}])),code,true);return}jumpToCode(code)};
-applyTheme();
+refreshScanMode();applyTheme();
 const requested=new URLSearchParams(location.search).get('view');if(views.includes(requested))view=requested;
 renderCurrent();loadCatalog();initAuth();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
