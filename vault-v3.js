@@ -421,7 +421,7 @@ function makeCodeMatcher(rows){
   for(let i=1;i<=key.length;i++){next[0]=i*.95;for(let j=1;j<=s.length;j++)next[j]=Math.min(prev[j]+.95,next[j-1]+.95,prev[j-1]+cost(key[i-1],s[j-1]));let swap=prev;prev=next;next=swap}
   let best=Infinity;for(let j=1;j<=s.length;j++)if(prev[j]<best)best=prev[j];return best;
  }
- function find(text){
+ function find(text,rough=false){
   const raw=String(text||'').normalize('NFKC').toUpperCase().slice(0,12000),lines=raw.split(/\r?\n/).filter(s=>s.trim());
   const snippets=new Set();for(let i=0;i<lines.length;i++){
    const line=lines[i].slice(0,200);snippets.add(line);
@@ -444,10 +444,11 @@ function makeCodeMatcher(rows){
      continue;
     }
     if(s.compact.includes(g.key)){const exact=s.signature.includes(g.signature);best=Math.min(best,exact?0:.14);continue}
-    if(s.compact.length<g.key.length-2||!closePrefix(s.compact,g.family))continue;
-    const limit=g.key.length>=11?1.4:g.key.length>=7?1.02:.6;
-    const d=distance(g.key,s.compact);
-    if(d<=limit)best=Math.min(best,d+.25);
+    if(s.compact.length<g.key.length-2)continue;
+    const close=closePrefix(s.compact,g.family),limit=g.key.length>=11?1.4:g.key.length>=7?1.02:.6;
+    if(close){const d=distance(g.key,s.compact);if(d<=limit)best=Math.min(best,d+.25)}
+    // Only a focused crop can use a weaker prefix when the printed suffix is still strong.
+    if(rough&&g.key.length>=10&&s.compact.length<=g.key.length+8&&s.compact.length>=g.key.length-3){const suffix=g.key.slice(-7);const sd=distance(suffix,s.compact);if(sd<=.65){const d=distance(g.key,s.compact);if(d<=3.65)best=Math.min(best,d+.9)}}
    }
    if(Number.isFinite(best))result.push({...g,score:best});
   }
@@ -456,7 +457,80 @@ function makeCodeMatcher(rows){
  return {find,ascii,sig};
 }
 
-let scanToken=0,worker=null,ocrLoading=null,previewUrl='',scanSource=null,scanRotation=0,scanActive=false,matcherCache=null,matcherCatalog=null;
+
+function detectCardRect(pixels,W,H){
+ const n=W*H,border=[];for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2)if(x<3||y<3||x>=W-3||y>=H-3){const i=(y*W+x)*4;border.push([pixels[i],pixels[i+1],pixels[i+2]])}
+ const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]||0,bg=[0,1,2].map(c=>median(border.map(x=>x[c]))),bl=.299*bg[0]+.587*bg[1]+.114*bg[2];
+ const configs=[bl<100?{kind:'light',threshold:Math.max(100,bl+62)}:{kind:'different',threshold:63},{kind:'different',threshold:75},{kind:'different',threshold:48}];let best=null;
+ for(const cfg of configs){
+  let mask=new Uint8Array(n);
+  for(let i=0,p=0;i<n;i++,p+=4){const r=pixels[p],g=pixels[p+1],b=pixels[p+2],l=.299*r+.587*g+.114*b,d=Math.sqrt((r-bg[0])**2+(g-bg[1])**2+(b-bg[2])**2);mask[i]=cfg.kind==='light'?Number(l>cfg.threshold):Number(d>cfg.threshold)}
+  // Close narrow gaps before connected-component detection.
+  let dil=new Uint8Array(n),closed=new Uint8Array(n);
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){let p=y*W+x;dil[p]=mask[p]||mask[p-1]||mask[p+1]||mask[p-W]||mask[p+W]?1:0}
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){let p=y*W+x;closed[p]=dil[p]&&dil[p-1]&&dil[p+1]&&dil[p-W]&&dil[p+W]?1:0}
+  const seen=new Uint8Array(n),queue=new Int32Array(n);
+  for(let i=0;i<n;i++){if(!closed[i]||seen[i])continue;let head=0,tail=0;queue[tail++]=i;seen[i]=1;let left=W,right=0,top=H,bottom=0;
+   while(head<tail){let q=queue[head++],x=q%W,y=Math.floor(q/W);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    for(const k of [x>0?q-1:-1,x<W-1?q+1:-1,y>0?q-W:-1,y<H-1?q+W:-1])if(k>=0&&closed[k]&&!seen[k]){seen[k]=1;queue[tail++]=k}
+   }
+   const w=right-left+1,h=bottom-top+1,area=w*h,cover=tail/area,ratio=w/h;
+   if(tail<n*.055||w<W*.2||h<H*.2||cover<.53||ratio<.40||ratio>2.4||area>n*.96)continue;
+   const aspect=Math.min(Math.abs(Math.log(ratio/.71)),Math.abs(Math.log(ratio/1.41)));
+   const edgePenalty=(left< W*.025?1:0)+(right>W*.975?1:0)+(top<H*.025?1:0)+(bottom>H*.975?1:0);const score=tail/n*1.4+cover*1.2-aspect*1.25-edgePenalty*.7+(cfg.kind==='light'?.35:0);
+   if(!best||score>best.score){const rowL=new Int32Array(H).fill(W),rowR=new Int32Array(H).fill(-1),colB=new Int32Array(W).fill(-1);for(let k=0;k<tail;k++){const q=queue[k],xx=q%W,yy=Math.floor(q/W);rowL[yy]=Math.min(rowL[yy],xx);rowR[yy]=Math.max(rowR[yy],xx);colB[xx]=Math.max(colB[xx],yy)}
+    const ls=[],rs=[];for(let yy=Math.round(top+.10*h);yy<Math.round(top+.90*h);yy++){if(rowR[yy]-rowL[yy]>w*.6){ls.push(rowL[yy]);rs.push(rowR[yy])}}ls.sort((a,b)=>a-b);rs.sort((a,b)=>a-b);const L=ls.length?ls[Math.floor(ls.length*.12)]:left,R=rs.length?rs[Math.floor(rs.length*.88)]:right,ww=R-L+1;
+    const bottomRows=[];for(let xx=Math.round(L+ww*.64);xx<=Math.min(W-1,Math.round(L+ww*.94));xx++)if(colB[xx]>top+h*.75)bottomRows.push(colB[xx]);
+    const lower=bottomRows.length?median(bottomRows):bottom;best={score,x:L/W,y:top/H,w:ww/W,h:h/H,bottomRight:lower/H,aspectRatio:ww/h};
+   }
+  }
+ }
+ return best;
+}
+
+function findCardRect(source){
+ const f=Math.min(1,320/Math.max(source.width,source.height)),small=scanCanvas(source.width*f,source.height*f),ctx=small.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0,small.width,small.height);const p=ctx.getImageData(0,0,small.width,small.height);const rect=detectCardRect(p.data,small.width,small.height);small.width=small.height=1;return rect;
+}
+function clampBox(rect){const x=Math.max(0,Math.min(.995,rect[0])),y=Math.max(0,Math.min(.995,rect[1]));return [x,y,Math.max(.004,Math.min(1-x,rect[2])),Math.max(.004,Math.min(1-y,rect[3]))]}
+function cardCodeRegions(r){
+ if(!r)return [];
+ const {x,y,w,h}=r,br=r.bottomRight||y+h;
+ if(r.aspectRatio>1.05)return [];
+ // Most portrait cards print small codes along their lower edge. Use several
+ // positions on the detected card, rather than cropping the camera frame.
+ return [
+  {box:clampBox([x+.76*w,br-.042*h,.227*w,.030*h]),mode:'outline',angle:3,part:'lower-right code'},
+  {box:clampBox([x+.748*w,br-.046*h,.242*w,.035*h]),mode:'outline',angle:0,part:'lower-right code'},
+  {box:clampBox([x+.754*w,br-.040*h,.239*w,.032*h]),mode:'outline',angle:3,part:'lower-right code'},
+  {box:clampBox([x+.73*w,br-.055*h,.265*w,.050*h]),mode:'outline',angle:0,part:'lower-right code'},
+  {box:clampBox([x+.745*w,br-.048*h,.245*w,.043*h]),mode:'neutral',angle:3,part:'foil lettering'},
+  {box:clampBox([x+.63*w,br-.072*h,.37*w,.070*h]),mode:'contrast',angle:0,part:'bottom-right edge'},
+  {box:clampBox([x+.015*w,br-.055*h,.43*w,.055*h]),mode:'outline',angle:0,part:'bottom-left edge'},
+  {box:clampBox([x,br-.08*h,w,.08*h]),mode:'contrast',angle:0,part:'bottom edge'}
+ ];
+}
+function maxNeighborhood(src,W,H,r){
+ let a=new Uint8Array(src.length),b=new Uint8Array(src.length);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(let k=Math.max(0,x-r);k<=Math.min(W-1,x+r);k++)v=Math.max(v,src[y*W+k]);a[y*W+x]=v}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(let k=Math.max(0,y-r);k<=Math.min(H-1,y+r);k++)v=Math.max(v,a[k*W+x]);b[y*W+x]=v}
+ return b;
+}
+function codeCrop(source,box,style='outline',angle=0){
+ box=clampBox(box);const sw=source.width*box[2],sh=source.height*box[3],scale=Math.min(5,Math.max(1,740/sw),1900/Math.max(sw,sh)),ww=sw*scale,hh=sh*scale,r=angle*Math.PI/180;
+ const W=Math.ceil(Math.abs(ww*Math.cos(r))+Math.abs(hh*Math.sin(r))),H=Math.ceil(Math.abs(ww*Math.sin(r))+Math.abs(hh*Math.cos(r))),c=scanCanvas(W,H),ctx=c.getContext('2d',{willReadFrequently:true});
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.translate(W/2,H/2);ctx.rotate(r);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(source,source.width*box[0],source.height*box[1],sw,sh,-ww/2,-hh/2,ww,hh);ctx.setTransform(1,0,0,1,0,0);
+ const im=ctx.getImageData(0,0,W,H),a=im.data,n=W*H,gray=new Uint8Array(n),sat=new Float32Array(n),hist=new Uint32Array(256);
+ for(let i=0,p=0;i<n;i++,p+=4){const R=a[p],G=a[p+1],B=a[p+2],m=Math.max(R,G,B),mn=Math.min(R,G,B),v=Math.round(.299*R+.587*G+.114*B);gray[i]=v;sat[i]=(m-mn)/Math.max(m,1);hist[v]++}
+ let hi=255,lo=0,acc=0;while(lo<254&&acc<n*.015)acc+=hist[lo++];acc=0;while(hi>1&&acc<n*.015)acc+=hist[hi--];lo=Math.max(0,lo-1);hi=Math.min(255,hi+1);if(hi-lo<40){lo=0;hi=255}
+ const local=style==='outline'?maxNeighborhood(gray,W,H,Math.max(2,Math.min(8,Math.round(scale*1.5)))):null;
+ for(let i=0,p=0;i<n;i++,p+=4){let v=gray[i];if(style==='outline'){v=sat[i]>.45?255:255-(local[i]-v)*6}
+ else if(style==='neutral'){v=sat[i]>.45||v>191?255:Math.max(0,(v-103)*2.55)}
+ else if(style==='invert'){v=255-(v-lo)*255/(hi-lo)}else if(style!=='raw'){v=(v-lo)*255/(hi-lo)}
+ if(style!=='raw')a[p]=a[p+1]=a[p+2]=Math.max(0,Math.min(255,v));a[p+3]=255}
+ ctx.putImageData(im,0,0);
+ const margin=30,white=scanCanvas(W+margin*2,H+margin*2),out=white.getContext('2d');out.fillStyle='#fff';out.fillRect(0,0,white.width,white.height);out.drawImage(c,margin,margin);c.width=c.height=1;return white;
+}
+let scanToken=0,worker=null,ocrLoading=null,previewUrl='',scanSource=null,scanRotation=0,scanActive=false,matcherCache=null,matcherCatalog=null,manualCrop=null,focusMode=false,cropStart=null;
 const OCR_CDN='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
 function loadOCR(){
  if(window.Tesseract)return Promise.resolve();if(ocrLoading)return ocrLoading;
@@ -515,29 +589,41 @@ function improveImage(source,region,style){
  const p=i*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}
  ctx.putImageData(im,0,0);return c
 }
-function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan').disabled=b||!scanSource;byId('rotateScan').disabled=b||!scanSource;byId('scanRegion').disabled=b}
-function updatePreview(c){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}byId('scanPreview').src=c.toDataURL('image/jpeg',.8);byId('scanPreview').hidden=false}
+function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan').disabled=b||!scanSource;byId('rotateScan').disabled=b||!scanSource;byId('scanRegion').disabled=b;byId('focusCode').disabled=b||!scanSource;byId('focusApply').disabled=b||!manualCrop;}
+function setCropMode(on){focusMode=on;byId('scanPreviewWrap').classList.toggle('crop-active',on);byId('cropHint').hidden=!on;byId('focusApply').hidden=!on;byId('focusCode').textContent=on?'Done selecting':'Select code area';drawCropBox()}
+function drawCropBox(){const el=byId('cropBox');el.hidden=!manualCrop;if(manualCrop){el.style.left=manualCrop[0]*100+'%';el.style.top=manualCrop[1]*100+'%';el.style.width=manualCrop[2]*100+'%';el.style.height=manualCrop[3]*100+'%'}byId('focusApply').disabled=!manualCrop||scanActive;}
+function cropPoint(e){const r=byId('scanPreview').getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]}
+const cropWrap=byId('scanPreviewWrap');cropWrap.addEventListener('pointerdown',e=>{if(!focusMode||scanActive)return;e.preventDefault();cropStart=cropPoint(e);cropWrap.setPointerCapture(e.pointerId);manualCrop=[...cropStart,.005,.005];drawCropBox()});cropWrap.addEventListener('pointermove',e=>{if(!cropStart||!focusMode||scanActive)return;const p=cropPoint(e);manualCrop=[Math.min(cropStart[0],p[0]),Math.min(cropStart[1],p[1]),Math.abs(p[0]-cropStart[0]),Math.abs(p[1]-cropStart[1])];drawCropBox()});function endCrop(){if(!cropStart)return;cropStart=null;if(manualCrop[2]<.018||manualCrop[3]<.008){manualCrop=null;toast('Drag a box around the whole printed code.')}else byId('scanRegion').value='selected';drawCropBox()};cropWrap.addEventListener('pointerup',endCrop);cropWrap.addEventListener('pointercancel',endCrop);byId('focusCode').onclick=()=>setCropMode(!focusMode);byId('focusApply').onclick=()=>{if(!manualCrop)return;byId('scanRegion').value='selected';setCropMode(false);runScan()};
+function updatePreview(c){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}byId('scanPreview').src=c.toDataURL('image/jpeg',.8);byId('scanPreview').hidden=false;byId('scanPreviewWrap').hidden=false;drawCropBox()}
 async function runScan(){
  if(!scanSource||scanActive)return;if(!catalog){byId('scanStatus').textContent='Wait for the card catalog to finish loading, then retry.';return}
- const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanStatus').textContent='Loading text recognition…';byId('scanCode').value='';
+ const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanZoomWrap').hidden=true;byId('scanStatus').textContent='Loading text recognition…';byId('scanCode').value='';
  const region=byId('scanRegion').value,results=new Map();let allText='',ownWorker=null,oriented;
  try{
   oriented=orientImage(scanSource,scanRotation);updatePreview(oriented);await loadOCR();if(token!==scanToken)return;
   ownWorker=await window.Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',logger:m=>{if(token!==scanToken)return;if(m.status==='recognizing text')byId('scanStatus').textContent='Reading card code… '+Math.round(m.progress*100)+'%';else if(m.status==='loading language traineddata')byId('scanStatus').textContent='Downloading recognition model…'}});
   if(token!==scanToken){await ownWorker.terminate();ownWorker=null;return}worker=ownWorker;
   const firstMode=oriented.width/oriented.height>1.85?'7':'11';
-  const plan=region==='auto'?[['full','raw',firstMode,false],['full','contrast','11',false],['full','binary',firstMode,false],['bottom','high','6',true],['top','high','6',true],['center','contrast','11',false],['full','invert','11',false]]:[[region,'original','7',false],[region,'contrast','11',false],[region,'binary','7',false],[region,'high','6',true],[region,'invert','11',false]];
+  let focused=[];
+  if(region==='auto'&&oriented.width/oriented.height<1.35){byId('scanStatus').textContent='Finding the card edges…';focused=cardCodeRegions(findCardRect(oriented))}
+  if(region==='selected'&&manualCrop){focused=[['outline',3],['outline',0],['neutral',0],['contrast',0],['raw',0],['invert',0]].map(([mode,angle])=>({box:manualCrop,mode,angle,part:'selected code area'}))}
+  const fallback=region==='auto'?[['full','raw',firstMode,false],['full','contrast','11',false],['full','binary',firstMode,false],['bottom','high','6',true],['top','high','6',true],['center','contrast','11',false],['full','invert','11',false]]:region==='selected'?[]:[[region,'original','7',false],[region,'contrast','11',false],[region,'binary','7',false],[region,'high','6',true],[region,'invert','11',false]];
+  const plan=[...focused.map(c=>({focus:c})),...fallback.map(p=>({fallback:p}))];if(!plan.length)throw Error('Select a code area first.');
   for(let i=0;i<plan.length;i++){
    if(token!==scanToken)return;
-   const [part,style,psm,whitelist]=plan[i];byId('scanStatus').textContent='Reading photo · pass '+(i+1)+' of '+plan.length;
-   const canvas=style==='raw'?oriented:improveImage(oriented,part,style);const encoded=canvas.toDataURL('image/png');if(canvas!==oriented)canvas.width=canvas.height=1;await ownWorker.setParameters({tessedit_pageseg_mode:psm,user_defined_dpi:'300',tessedit_char_whitelist:whitelist?'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789- ':''});
+   const item=plan[i];let canvas,psm,whitelist;
+   if(item.focus){const {box,mode,angle,part}=item.focus;byId('scanStatus').textContent='Reading '+part+' · '+(i+1)+' of '+plan.length;canvas=codeCrop(oriented,box,mode,angle);psm='7';whitelist=true;
+    if(i===0){const preview=codeCrop(oriented,box,'raw',angle);byId('scanZoom').src=preview.toDataURL('image/jpeg',.88);byId('scanZoomWrap').hidden=false;preview.width=preview.height=1}
+   }else{const [part,style,mode,w]=item.fallback;byId('scanStatus').textContent='Checking photo · pass '+(i+1)+' of '+plan.length;canvas=style==='raw'?oriented:improveImage(oriented,part,style);psm=mode;whitelist=w;}
+   const encoded=canvas.toDataURL('image/png');if(canvas!==oriented)canvas.width=canvas.height=1;await ownWorker.setParameters({tessedit_pageseg_mode:psm,user_defined_dpi:'300',tessedit_char_whitelist:whitelist?'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789- ':''});
    const result=await ownWorker.recognize(encoded,{}, {text:true,blocks:true});if(token!==scanToken)return;
-   const s=result?.data?.text||result?.data?.blocks?.map(b=>b.text||'').join('\n')||'';allText+=s+'\n';for(const r of getMatcher().find(s)){
+   const s=result?.data?.text||result?.data?.blocks?.map(b=>b.text||'').join('\n')||'';allText+=s+'\n';for(const r of getMatcher().find(s,!!item.focus)){
     const prior=results.get(r.code);results.set(r.code,{...r,score:Math.min(r.score,prior?.score??Infinity),hits:(prior?.hits||0)+1});
    }
    if(results.size){showScanMatches(results,allText,false);const sorted=[...results.values()].sort((a,b)=>a.score-b.score||b.hits-a.hits);
-    // An exact read is enough; otherwise check multiple image treatments before suggesting corrections.
-    if(sorted.some(r=>r.score===0))break;if(i>=2&&sorted[0].hits>=2&&sorted[0].score<.9)break;
+    if(sorted.some(r=>r.score===0))break;
+    if(i>=2&&sorted[0].hits>=2&&sorted[0].score<.9)break;
+    if(i>=2&&item.focus&&sorted[0].score<=2.6&&(!sorted[1]||sorted[1].score-sorted[0].score>.9)&&sorted[0].key.length>=10)break;
    }
   }
   if(token===scanToken)showScanMatches(results,allText,true);
@@ -548,13 +634,14 @@ async function scanPhoto(file){
  if(!file)return;if(scanActive){toast('Cancel the current scan first.');return}
  if((file.type&&!file.type.startsWith('image/'))||file.size>30000000){toast('Choose a photo under 30 MB.');return}
  const token=++scanToken;setScanBusy(true);byId('scanStatus').textContent='Opening photo…';
- try{const image=await decodeScanImage(file);if(token!==scanToken){image.close?.();return}scanSource?.close?.();scanSource=image;scanRotation=0;byId('scanRegion').value='auto';setScanBusy(false);await runScan()}
+ try{const image=await decodeScanImage(file);if(token!==scanToken){image.close?.();return}scanSource?.close?.();scanSource=image;scanRotation=0;manualCrop=null;setCropMode(false);byId('scanRegion').value='auto';setScanBusy(false);await runScan()}
  catch(e){if(token===scanToken){setScanBusy(false);byId('scanStatus').textContent='Could not open that photo. Choose a JPEG or PNG, or use the onscreen camera option.'}}
 }
 for(const id of ['cameraInput','photoInput'])byId(id).onchange=e=>{scanPhoto(e.target.files[0]);e.target.value=''};
 byId('scanCancel').onclick=async()=>{scanToken++;const w=worker;worker=null;setScanBusy(false);byId('scanStatus').textContent='Scan canceled. You can retry the same photo.';if(w)try{await w.terminate()}catch(e){}};
-byId('rotateScan').onclick=()=>{if(!scanSource||scanActive)return;scanRotation=(scanRotation+90)%360;const c=orientImage(scanSource,scanRotation);updatePreview(c);c.width=c.height=1;byId('scanStatus').textContent='Photo rotated. Tap Scan again.'};
+byId('rotateScan').onclick=()=>{if(!scanSource||scanActive)return;scanRotation=(scanRotation+90)%360;manualCrop=null;setCropMode(false);byId('scanRegion').value='auto';const c=orientImage(scanSource,scanRotation);updatePreview(c);c.width=c.height=1;byId('scanStatus').textContent='Photo rotated. Tap Scan again.'};
 byId('rescan').onclick=runScan;
+byId('scanRegion').onchange=()=>{if(byId('scanRegion').value==='selected'&&!manualCrop){setCropMode(true);toast('Select a box around the code first.')}};
 byId('scanFind').onclick=()=>{const code=byId('scanCode').value.trim();if(!code){toast('Enter or scan a card code first.');return}const found=getMatcher().find(code);if(found.length&&found[0].score===0&&found[0].code===code){jumpToCode(code,true);return}if(found.length){showScanMatches(new Map(found.map(x=>[x.code,{...x,hits:1}])),code,true);return}jumpToCode(code)};
 applyTheme();
 const requested=new URLSearchParams(location.search).get('view');if(views.includes(requested))view=requested;
