@@ -157,6 +157,7 @@ function renderHome(){
  byId('homeSyncStatus').textContent=activeUser?(cloudLast?'Cloud sync: '+cloudLast:'Signed in; your private vault will sync.'):'Sign in to sync your collection securely across devices.';
 }
 function resetFilters(render=true){
+ scanExactCode='';
  byId('search').value='';selectedSearch='';byId('editionFilter').value='all';byId('seriesFilter').value='all';byId('rarityFilter').value='all';byId('characterFilter').value='';byId('categoryFilter').value='all';byId('statusFilter').value='all';binderPage=0;if(render)renderLibrary();
 }
 function updateOptions(){
@@ -175,6 +176,7 @@ function filteredGroups(){
    if(!statusMatch(x)||r!=='all'&&x.r!==r||(cat!=='all'&&view!=='browse'&&state[x.k+'|category']!==cat))return false;
    const name=norm(x.name||''),code=norm(x.code||state[x.k+'|code']||'');
    if(character&&!name.includes(character))return false;
+   if(scanExactCode)return x.code===scanExactCode;
    return !q||norm(c.name+' '+x.r+' '+name+' '+code).includes(q)||clean(code).replace(/[^A-Z0-9]/g,'').includes(clean(q).replace(/[^A-Z0-9]/g,''))&&/[A-Z0-9]/i.test(q)
   });
   return {c,all,visible:sortCards(c,filtered)}
@@ -203,7 +205,7 @@ function renderLibrary(){
   let populated=false;const pop=()=>{if(populated)return;populated=true;visible.forEach(x=>grid.append(renderCard(c,x)))};if(details.open)pop();details.addEventListener('toggle',()=>{if(details.open){openGroups.add(c.id);pop()}else openGroups.delete(c.id)});root.append(details);
  }
 }
-function findCards(){selectedSearch=byId('search').value;openGroups.clear();binderPage=0;renderLibrary()}
+function findCards(){scanExactCode='';selectedSearch=byId('search').value;openGroups.clear();binderPage=0;renderLibrary()}
 byId('searchButton').onclick=findCards;byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')findCards()});byId('search').addEventListener('search',findCards);
 for(const id of ['editionFilter','seriesFilter','rarityFilter','characterFilter','categoryFilter','statusFilter'])byId(id).addEventListener('change',()=>{if(id==='editionFilter')byId('seriesFilter').value='all';binderPage=0;renderLibrary()});
 byId('raritySort').onchange=()=>{sortMode=byId('raritySort').value;write(KEY+'_rarity_sort',sortMode);binderPage=0;renderLibrary()};
@@ -400,32 +402,158 @@ byId('cloudBackups').onclick=async()=>{
  showDialog('Cloud backups',list);
 };
 window.addEventListener('online',()=>{if(activeUser)scheduleSync()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&activeUser)scheduleSync()});setInterval(()=>{if(activeUser&&!document.hidden)scheduleSync()},60000);
-let scanToken=0,worker=null,ocrLoading=null,previewUrl='';
+
+// Catalog-aware OCR matching. No photo or recognized text is sent to a server.
+function makeCodeMatcher(rows){
+ const ascii=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const sig=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[◊♦◆]/g,'◇').replace(/[^A-Z0-9◇※]/g,'');
+ const families=['MLPME','MLPSE','FME','INT','RBE','BRE','SD','BP','TK'];
+ const byCode=new Map();
+ for(const r of rows||[]){const k=ascii(r.code);if(!k)continue;let g=byCode.get(r.code);if(!g){g={code:r.code,key:k,signature:sig(r.code),family:families.find(f=>k.startsWith(f)),rows:[]};byCode.set(r.code,g)}g.rows.push(r)}
+ const groups=[...byCode.values()];
+ const confusions=['0ODQ','1IL','2Z','5S','6G','8B','7T'];
+ const cost=(a,b)=>a===b?0:confusions.some(s=>s.includes(a)&&s.includes(b))?.28:1.08;
+ function closePrefix(s,f){if(!f)return true;for(let i=0;i<=s.length-f.length;i++){let d=0;for(let j=0;j<f.length;j++)d+=cost(s[i+j],f[j]);if(d<=(f.length>=4?1.1:.65))return true}return false}
+ // A complete candidate must match, permitting OCR substitutions, one missing or extra character.
+ // Prefix/suffix outside the candidate are free, but no missing catalog digits are free.
+ function distance(key,s){
+  let prev=new Float32Array(s.length+1),next=new Float32Array(s.length+1);
+  for(let i=1;i<=key.length;i++){next[0]=i*.95;for(let j=1;j<=s.length;j++)next[j]=Math.min(prev[j]+.95,next[j-1]+.95,prev[j-1]+cost(key[i-1],s[j-1]));let swap=prev;prev=next;next=swap}
+  let best=Infinity;for(let j=1;j<=s.length;j++)if(prev[j]<best)best=prev[j];return best;
+ }
+ function find(text){
+  const raw=String(text||'').normalize('NFKC').toUpperCase().slice(0,12000),lines=raw.split(/\r?\n/).filter(s=>s.trim());
+  const snippets=new Set();for(let i=0;i<lines.length;i++){
+   const line=lines[i].slice(0,200);snippets.add(line);
+   // Codes sometimes wrap onto two OCR lines. Limit this to short lines rather than paragraphs.
+   if(i+1<lines.length&&line.length<=30&&lines[i+1].length<=30)snippets.add(line+' '+lines[i+1]);
+   for(const t of line.split(/\s{2,}|[|;:]/))if(t.length>=4&&t.length<80)snippets.add(t);
+  }
+  const candidates=[...snippets].map(raw=>({raw,compact:ascii(raw),signature:sig(raw)})).filter(s=>s.compact.length>=4&&/\d/.test(s.compact)).slice(0,80);
+  if(!candidates.length)return[];
+  const exact=[];
+  for(const g of groups){for(const s of candidates){if(g.key.length<6){if(g.family==='TK'&&new RegExp('(?:^|[^A-Z0-9])T\\s*K\\s*[-–— ]?\\s*'+g.key.slice(2)+'(?:$|[^A-Z0-9])').test(s.raw)){exact.push({...g,score:0});break}}else if(s.compact.includes(g.key)){exact.push({...g,score:s.signature.includes(g.signature)?0:.14});break}}}
+  if(exact.length)return exact.sort((a,b)=>a.score-b.score||b.key.length-a.key.length||a.code.localeCompare(b.code)).slice(0,20);
+  const result=[];
+  for(const g of groups){
+   let best=Infinity;
+   for(const s of candidates){
+    // Short token cards need explicit boundaries to avoid random numbers being read as codes.
+    if(g.key.length<6){
+     if(g.family==='TK'){const t=s.raw.match(/(?:^|[^A-Z0-9])T\s*K\s*[-–— ]?\s*([0OQD])\s*([0-9OILZSBGT])(?:$|[^A-Z0-9])/);if(t){const d=cost(g.key[2],t[1])+cost(g.key[3],t[2]);if(d<=.56)best=Math.min(best,d+.25)}}
+     continue;
+    }
+    if(s.compact.includes(g.key)){const exact=s.signature.includes(g.signature);best=Math.min(best,exact?0:.14);continue}
+    if(s.compact.length<g.key.length-2||!closePrefix(s.compact,g.family))continue;
+    const limit=g.key.length>=11?1.4:g.key.length>=7?1.02:.6;
+    const d=distance(g.key,s.compact);
+    if(d<=limit)best=Math.min(best,d+.25);
+   }
+   if(Number.isFinite(best))result.push({...g,score:best});
+  }
+  return result.sort((a,b)=>a.score-b.score||b.key.length-a.key.length||a.code.localeCompare(b.code)).slice(0,20);
+ }
+ return {find,ascii,sig};
+}
+
+let scanToken=0,worker=null,ocrLoading=null,previewUrl='',scanSource=null,scanRotation=0,scanActive=false,matcherCache=null,matcherCatalog=null;
 const OCR_CDN='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
-function loadOCR(){if(window.Tesseract)return Promise.resolve();if(ocrLoading)return ocrLoading;ocrLoading=new Promise((resolve,reject)=>{const s=make('script');s.src=OCR_CDN;s.onload=resolve;s.onerror=()=>{ocrLoading=null;reject(Error('Text recognition could not load'))};document.head.append(s)});return ocrLoading}
-const codeToken=s=>clean(s).replace(/[^A-Z0-9]/g,'');
-function findScannedCodes(text){const compact=codeToken(text);if(!compact||!catalog)return[];const matches=new Map();for(const r of catalog){const k=codeToken(r.code);if(k.length>=6&&compact.includes(k)){if(!matches.has(r.code))matches.set(r.code,[]);matches.get(r.code).push(r)}}return [...matches].sort((a,b)=>codeToken(b[0]).length-codeToken(a[0]).length).slice(0,8)}
-function jumpToCode(code){legacyMode=false;navigate('browse',{keepFilters:false});byId('search').value=code;selectedSearch=code;renderLibrary()}
-function scanMatches(text){
- const matches=findScannedCodes(text);const wrap=byId('scanMatches');wrap.replaceChildren();wrap.hidden=false;
- if(matches.length===1){byId('scanCode').value=matches[0][0];wrap.textContent='Recognized '+matches[0][0]+'. Opening matching cards…';byId('scanStatus').textContent='Code recognized';jumpToCode(matches[0][0]);toast('Recognized card code');return}
- if(matches.length){wrap.append(make('p','','Several card codes matched. Choose the one printed on your card.'));for(const [code,rs] of matches){const b=make('button','secondary',code+' · '+rs[0].name);b.onclick=()=>jumpToCode(code);wrap.append(b)}byId('scanStatus').textContent='Choose the matching code';return}
- const likely=String(text).split(/\r?\n/).map(s=>s.trim()).filter(s=>/[A-Z]/i.test(s)&&/\d/.test(s)).sort((a,b)=>b.length-a.length)[0]||'';byId('scanCode').value=likely.slice(0,100);wrap.textContent='No exact catalog match. Check the recognized text or type the printed code manually.';byId('scanStatus').textContent='Check the recognized code';
+function loadOCR(){
+ if(window.Tesseract)return Promise.resolve();if(ocrLoading)return ocrLoading;
+ ocrLoading=new Promise((resolve,reject)=>{const s=make('script');s.src=OCR_CDN;
+ const timer=setTimeout(()=>{s.remove();ocrLoading=null;reject(Error('Recognition download timed out'))},30000);
+ s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);ocrLoading=null;reject(Error('Text recognition could not load'))};document.head.append(s)});return ocrLoading
+}
+function getMatcher(){if(matcherCatalog!==catalog||!matcherCache){matcherCatalog=catalog;matcherCache=makeCodeMatcher(catalog||[])}return matcherCache}
+let scanExactCode='';
+function jumpToCode(code,exact=false){legacyMode=false;navigate('browse',{keepFilters:false});byId('search').value=code;selectedSearch=code;scanExactCode=exact?code:'';renderLibrary()}
+function showScanMatches(results,text,complete=true){
+ const list=[...results.values()].sort((a,b)=>a.score-b.score||b.hits-a.hits||b.key.length-a.key.length||a.code.localeCompare(b.code));
+ const best=list[0],wrap=byId('scanMatches');wrap.replaceChildren();wrap.hidden=false;
+ if(best){
+  const matches=list.filter(x=>x.score<=best.score+.85).slice(0,8);
+  const exact=best.score<.15;
+  wrap.append(make('p','',exact?'Code detected. Compare the suggestions with your card before adding it.':'Possible matches — check the printed code carefully before choosing.'));
+  for(const [i,r] of matches.entries()){
+   const b=make('button','secondary scan-result');const label=r.code+' · '+(r.rows.length>1?r.rows.length+' card versions':r.rows[0].name);
+   if(i===0&&matches.length===1)b.append(make('strong','','Best match: '));b.append(document.createTextNode(label));b.onclick=()=>jumpToCode(r.code,true);wrap.append(b)
+  }
+  byId('scanCode').value=best.code;
+  byId('scanStatus').textContent=complete?(exact?'Code found — choose a match':'Review suggested codes'):'Code candidates found — checking another view…';
+ }else if(complete){
+  const likely=String(text).split(/\r?\n/).map(s=>s.trim()).filter(s=>/[A-Z]{2}/i.test(s)&&/\d/.test(s)).sort((a,b)=>a.length-b.length)[0]||'';
+  if(likely)byId('scanCode').value=likely.slice(0,100);
+  wrap.textContent='No reliable match. Move closer to just the code, choose its position below, rotate the preview, or enter it manually.';
+  byId('scanStatus').textContent='No reliable code detected';
+ }
+}
+async function decodeScanImage(file){
+ if('createImageBitmap'in window){try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}}
+ const url=URL.createObjectURL(file);
+ try{const img=new Image();img.src=url;await img.decode();return img}finally{URL.revokeObjectURL(url)}
+}
+function scanCanvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
+function orientImage(image,angle){
+ const w=image.width||image.naturalWidth,h=image.height||image.naturalHeight;
+ if(!w||!h)throw Error('Image could not be opened');const ratio=Math.min(1,2600/Math.max(w,h)),ww=w*ratio,hh=h*ratio;
+ const swap=Math.abs(angle%180)===90,c=scanCanvas(swap?hh:ww,swap?ww:hh),ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.translate(c.width/2,c.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(image,-ww/2,-hh/2,ww,hh);return c
+}
+function improveImage(source,region,style){
+ const boxes={full:[0,0,1,1],bottom:[0,.58,1,.42],top:[0,0,1,.42],center:[.07,.28,.86,.44],left:[0,0,.42,1],right:[.58,0,.42,1]};
+ const [x,y,w,h]=boxes[region]||boxes.full,sw=source.width*w,sh=source.height*h,scale=Math.min(2.6,Math.max(1,1800/Math.max(sw,sh)),2200/Math.max(sw,sh));
+ const margin=18,c=scanCanvas(sw*scale+2*margin,sh*scale+2*margin),ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(source,source.width*x,source.height*y,sw,sh,margin,margin,c.width-2*margin,c.height-2*margin);
+ if(style==='original')return c;
+ const im=ctx.getImageData(0,0,c.width,c.height),a=im.data,n=c.width*c.height,g=new Uint8Array(n),hist=new Uint32Array(256);
+ for(let i=0,p=0;i<n;i++,p+=4){const v=Math.round(.299*a[p]+.587*a[p+1]+.114*a[p+2]);g[i]=v;hist[v]++}
+ let lo=0,hi=255,acc=0;while(lo<254&&acc<n*.025)acc+=hist[lo++];acc=0;while(hi>1&&acc<n*.025)acc+=hist[hi--];lo=Math.max(0,lo-1);hi=Math.min(255,hi+1);if(hi-lo<55){lo=0;hi=255}
+ const span=hi-lo||255,W=c.width,H=c.height;
+ // Local sharpening brings out faint printing, and optional inversion helps foil/white type.
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,v=g[i];if(x>0&&x<W-1&&y>0&&y<H-1)v=Math.max(0,Math.min(255,Math.round(v*2-(g[i-1]+g[i+1]+g[i-W]+g[i+W])*.25)));
+ v=Math.max(0,Math.min(255,(v-lo)*255/span));
+ if(style==='invert')v=255-v;else if(style==='high')v=Math.max(0,Math.min(255,(v-128)*1.55+128));
+ const p=i*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}
+ ctx.putImageData(im,0,0);return c
+}
+function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan').disabled=b||!scanSource;byId('rotateScan').disabled=b||!scanSource;byId('scanRegion').disabled=b}
+function updatePreview(c){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}byId('scanPreview').src=c.toDataURL('image/jpeg',.8);byId('scanPreview').hidden=false}
+async function runScan(){
+ if(!scanSource||scanActive)return;if(!catalog){byId('scanStatus').textContent='Wait for the card catalog to finish loading, then retry.';return}
+ const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('scanStatus').textContent='Loading text recognition…';byId('scanCode').value='';
+ const region=byId('scanRegion').value,results=new Map();let allText='',ownWorker=null,oriented;
+ try{
+  oriented=orientImage(scanSource,scanRotation);updatePreview(oriented);await loadOCR();if(token!==scanToken)return;
+  ownWorker=await window.Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',logger:m=>{if(token!==scanToken)return;if(m.status==='recognizing text')byId('scanStatus').textContent='Reading card code… '+Math.round(m.progress*100)+'%';else if(m.status==='loading language traineddata')byId('scanStatus').textContent='Downloading recognition model…'}});
+  if(token!==scanToken){await ownWorker.terminate();ownWorker=null;return}worker=ownWorker;
+  const plan=region==='auto'?[['full','contrast','11',false],['bottom','high','6',true],['top','high','6',true],['full','invert','11',false],['center','contrast','11',true],['full','original','11',true]]:[[region,'contrast','11',false],[region,'high','6',true],[region,'invert','11',true],[region,'original','7',true]];
+  for(let i=0;i<plan.length;i++){
+   if(token!==scanToken)return;
+   const [part,style,psm,whitelist]=plan[i];byId('scanStatus').textContent='Reading photo · pass '+(i+1)+' of '+plan.length;
+   const canvas=improveImage(oriented,part,style);await ownWorker.setParameters({tessedit_pageseg_mode:psm,tessedit_char_whitelist:whitelist?'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-◇※ ':''});
+   const result=await ownWorker.recognize(canvas);canvas.width=canvas.height=1;if(token!==scanToken)return;
+   const s=result?.data?.text||'';allText+=s+'\n';for(const r of getMatcher().find(s)){
+    const prior=results.get(r.code);results.set(r.code,{...r,score:Math.min(r.score,prior?.score??Infinity),hits:(prior?.hits||0)+1});
+   }
+   if(results.size){showScanMatches(results,allText,false);const sorted=[...results.values()].sort((a,b)=>a.score-b.score||b.hits-a.hits);
+    // An exact read is enough; otherwise check multiple image treatments before suggesting corrections.
+    if(sorted.some(r=>r.score===0))break;if(i>=2&&sorted[0].hits>=2&&sorted[0].score<.9)break;
+   }
+  }
+  if(token===scanToken)showScanMatches(results,allText,true);
+ }catch(e){if(token===scanToken){byId('scanStatus').textContent='Recognition could not finish. Retry or enter the code manually.';if(results.size)showScanMatches(results,allText,true);toast('Scanning unavailable — manual search still works.')}}
+ finally{if(ownWorker){try{await ownWorker.terminate()}catch(e){}if(worker===ownWorker)worker=null}if(oriented)oriented.width=oriented.height=1;if(token===scanToken)setScanBusy(false)}
 }
 async function scanPhoto(file){
- if(!file)return;if(!byId('scanCancel').hidden){toast('Wait for the current scan to finish or cancel it.');return}if(!file.type.startsWith('image/')||file.size>25000000){toast('Choose an image under 25 MB.');return}
- const token=++scanToken;byId('scanCancel').hidden=false;byId('scanMatches').hidden=true;byId('scanStatus').textContent='Preparing code recognition…';if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);byId('scanPreview').src=previewUrl;byId('scanPreview').hidden=false;
- try{
-  await loadOCR();if(token!==scanToken)return;
-  worker=await window.Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(token===scanToken&&m.status==='recognizing text')byId('scanStatus').textContent='Recognizing code… '+Math.round(m.progress*100)+'%'}});
-  if(token!==scanToken){await worker.terminate();worker=null;return}
-  const result=await worker.recognize(file);if(token!==scanToken)return;scanMatches(result.data.text);
- }catch(e){if(token===scanToken){byId('scanStatus').textContent='Recognition unavailable. Enter the card code manually.';toast('Could not recognize the photo.')}}
- finally{if(worker){try{await worker.terminate()}catch(e){}worker=null}if(token===scanToken)byId('scanCancel').hidden=true;}
+ if(!file)return;if(scanActive){toast('Cancel the current scan first.');return}
+ if((file.type&&!file.type.startsWith('image/'))||file.size>30000000){toast('Choose a photo under 30 MB.');return}
+ const token=++scanToken;setScanBusy(true);byId('scanStatus').textContent='Opening photo…';
+ try{const image=await decodeScanImage(file);if(token!==scanToken){image.close?.();return}scanSource?.close?.();scanSource=image;scanRotation=0;byId('scanRegion').value='auto';setScanBusy(false);await runScan()}
+ catch(e){if(token===scanToken){setScanBusy(false);byId('scanStatus').textContent='Could not open that photo. Choose a JPEG or PNG, or use the onscreen camera option.'}}
 }
 for(const id of ['cameraInput','photoInput'])byId(id).onchange=e=>{scanPhoto(e.target.files[0]);e.target.value=''};
-byId('scanCancel').onclick=async()=>{scanToken++;if(worker)try{await worker.terminate()}catch(e){}worker=null;byId('scanCancel').hidden=true;byId('scanStatus').textContent='Scan canceled.'};
-byId('scanFind').onclick=()=>{const code=byId('scanCode').value.trim();if(code)jumpToCode(code);else toast('Enter or scan a card code first.')};
+byId('scanCancel').onclick=async()=>{scanToken++;const w=worker;worker=null;setScanBusy(false);byId('scanStatus').textContent='Scan canceled. You can retry the same photo.';if(w)try{await w.terminate()}catch(e){}};
+byId('rotateScan').onclick=()=>{if(!scanSource||scanActive)return;scanRotation=(scanRotation+90)%360;const c=orientImage(scanSource,scanRotation);updatePreview(c);c.width=c.height=1;byId('scanStatus').textContent='Photo rotated. Tap Scan again.'};
+byId('rescan').onclick=runScan;
+byId('scanFind').onclick=()=>{const code=byId('scanCode').value.trim();if(!code){toast('Enter or scan a card code first.');return}const found=getMatcher().find(code);if(found.length&&found[0].score===0&&found[0].code===code){jumpToCode(code,true);return}if(found.length){showScanMatches(new Map(found.map(x=>[x.code,{...x,hits:1}])),code,true);return}jumpToCode(code)};
 applyTheme();
 const requested=new URLSearchParams(location.search).get('view');if(views.includes(requested))view=requested;
 renderCurrent();loadCatalog();initAuth();
