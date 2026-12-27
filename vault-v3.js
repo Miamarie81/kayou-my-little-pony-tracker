@@ -38,6 +38,7 @@ function allCards(){return collections.flatMap(c=>activeCards(c))}
 function realCards(){return catalog?collections.flatMap(c=>catalogByGroup.get(c.id)||[]):BASE_COLLECTIONS.flatMap(c=>legacyCards(c))}
 function categories(){const a=state['meta|categories'];return Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,100):[]}
 function safeURL(url,hosts){try{const u=new URL(url);return u.protocol==='https:'&&hosts.some(h=>u.hostname===h||h.startsWith('.')&&u.hostname.endsWith(h))}catch(e){return false}}
+function safeCardImage(url){return safeURL(url,['blogger.googleusercontent.com','.bp.blogspot.com'])||typeof url==='string'&&url.startsWith('https://cdn.shopify.com/s/files/1/0746/1014/7516/files/')}
 function recordLocalBackup(previous,force=false){
  const day=localDay();let list=read(backupKey(),[]);if(!Array.isArray(list))list=[];
  if(!force&&list.some(x=>x.day===day))return;
@@ -124,9 +125,9 @@ function navigateHandler(el){const v=el.dataset.view;if(v)navigate(v)}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigateHandler(b)));
 function displayCode(x){return (x.codeType==='checklist'?'Checklist ID: ':x.codeType==='source-code'?'Listed code: ':'')+(x.code||state[x.k+'|code']||'')}
 function cardArt(x){
- const a=make('a','art');a.href=x.url||SOURCE;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label',(x.codeType?'Open reference checklist for ':'View artwork for ')+(x.name||x.r));
- const fallback=()=>a.replaceChildren(make('span','art-fallback',x.legacy?'Previous card slot':x.codeType?'Reference checklist ↗':'View source image ↗'));
- if(x.preview&&safeURL(x.preview,['blogger.googleusercontent.com','.bp.blogspot.com'])){
+ const a=make('a','art');a.href=x.url||SOURCE;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label',(x.preview?'View source artwork for ':'Open reference checklist for ')+(x.name||x.r));
+ const fallback=()=>a.replaceChildren(make('span','art-fallback',x.legacy?'Previous card slot':x.preview?'View source image ↗':'Reference checklist ↗'));
+ if(x.preview&&safeCardImage(x.preview)){
   const img=make('img');img.alt=(x.name||'Card')+' · '+(x.code||'');img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.addEventListener('error',fallback,{once:true});img.src=x.preview;a.append(img);
  }else fallback();
  return a;
@@ -179,7 +180,7 @@ function filteredGroups(){
    if(character&&!name.includes(character))return false;
    if(scanExactId)return x.id===scanExactId;
    if(scanExactCode)return x.code===scanExactCode;
-   return !q||norm(c.name+' '+x.r+' '+name+' '+code).includes(q)||clean(code).replace(/[^A-Z0-9]/g,'').includes(clean(q).replace(/[^A-Z0-9]/g,''))&&/[A-Z0-9]/i.test(q)
+   return !q||norm(c.name+' '+x.r+' '+name+' '+code).includes(q)||clean(code).replace(/[^A-Z0-9]/g,'').includes(clean(q).replace(/[^A-Z0-9]/g,''))&&/[A-Z0-9]/i.test(q)||x.codeType==='source-code'&&/L\d+$/i.test(clean(q))&&clean(q).replace(/[^A-Z0-9]/g,'').replace(/L\d+$/,'')===clean(code).replace(/[^A-Z0-9]/g,'')
   });
   return {c,all,visible:sortCards(c,filtered)}
  }).filter(a=>a.visible.length);
@@ -235,7 +236,7 @@ function validateCatalog(data){
  // Two source images were paired to opposite printed codes. Correct only the verified swapped filenames.
  const fixA=data.cards.find(x=>x.id==='kcfecfmes4sr003l2'),fixB=data.cards.find(x=>x.id==='kcfecfmes4sr023l2');
  const swapped=fixA&&fixB&&fixA.preview?.endsWith('S4-SR-023L2.jpg')&&fixB.preview?.endsWith('S4-SR-003L2.jpg');
- const rows=swapped?data.cards.map(x=>x.id===fixA.id?{...x,preview:fixB.preview}:x.id===fixB.id?{...x,preview:fixA.preview}:x):data.cards,ids=new Set(),groupMap=new Map();for(const r of rows){if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name||typeof r.code!=='string'||!r.code||typeof r.rarity!=='string'||!r.rarity||typeof r.group!=='string'||!safeURL(r.url,['data.mlpmerch.com','kurakira.app']))throw Error('Invalid card catalog');ids.add(r.id);const a=groupMap.get(r.group)||[];a.push({...r,r:r.rarity,k:'card|'+r.id,legacy:false});groupMap.set(r.group,a)}
+ const rows=swapped?data.cards.map(x=>x.id===fixA.id?{...x,preview:fixB.preview}:x.id===fixB.id?{...x,preview:fixA.preview}:x):data.cards,ids=new Set(),groupMap=new Map();for(const r of rows){if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name||typeof r.code!=='string'||!r.code||typeof r.rarity!=='string'||!r.rarity||typeof r.group!=='string'||!safeURL(r.url,['data.mlpmerch.com','kurakira.app','pakracards.com']))throw Error('Invalid card catalog');ids.add(r.id);const a=groupMap.get(r.group)||[];a.push({...r,r:r.rarity,k:'card|'+r.id,legacy:false});groupMap.set(r.group,a)}
  for(const b of BASE_COLLECTIONS){if((groupMap.get(b.id)||[]).length<b.rarities.reduce((n,x)=>n+x[1],0))throw Error('Previous series missing');}
  if(catalog&&catalog.some(c=>!ids.has(c.id)))throw Error('Previous card IDs missing');
  return {rows,groupMap};
@@ -245,11 +246,12 @@ function installCatalog(data,origin){
  const next=BASE_COLLECTIONS.map(c=>clone(c));for(const [id,a] of groupMap){
   if(next.some(c=>c.id===id))continue;const m=metadata.get(id)||{},counts=new Map();for(const x of a)counts.set(x.r,(counts.get(x.r)||0)+1);
   const order=Array.isArray(m.rarities)?m.rarities.filter(r=>counts.has(r)): [...counts.keys()].reverse();for(const r of counts.keys())if(!order.includes(r))order.push(r);
-  next.push({id,name:String(m.name||a[0].series+' · '+a[0].subset||id),group:m.group==='Trading Card Game'?'Trading Card Game':'Friendship Eternal',url:safeURL(m.url,['data.mlpmerch.com','www.kayouofficial.com','kurakira.app'])?m.url:SOURCE,rarities:order.map(r=>[r,counts.get(r)])});
+  next.push({id,name:String(m.name||a[0].series+' · '+a[0].subset||id),group:m.group==='Trading Card Game'?'Trading Card Game':'Friendship Eternal',url:safeURL(m.url,['data.mlpmerch.com','www.kayouofficial.com','kurakira.app','pakracards.com'])?m.url:SOURCE,rarities:order.map(r=>[r,counts.get(r)])});
  }
  collections=next;catalog=rows;catalogByGroup=groupMap;catalogOrigin=origin;catalogUpdated=String(data.updated||'');cardByKey=new Map([...groupMap.values()].flat().map(x=>[x.k,x]));
  for(const c of BASE_COLLECTIONS)for(const x of legacyCards(c))if(!cardByKey.has(x.k))cardByKey.set(x.k,x);
  migrateLegacy();
+ const scope=byId('scanScope'),prior=scope.value||'all';scope.replaceChildren(new Option('All catalog cards','all'),...collections.map(c=>new Option(c.name,c.id)));scope.value=collections.some(c=>c.id===prior)?prior:'all';
  const names=new Set(['Twilight Sparkle','Pinkie Pie','Rainbow Dash','Rarity','Fluttershy','Applejack','Spike','Princess Celestia','Princess Luna','Princess Cadance','Discord','Starlight Glimmer','Sunset Shimmer','Trixie','Apple Bloom','Sweetie Belle','Scootaloo','Flurry Heart']);
  for(const x of rows){if(x.name.length<=45&&!/[:—]|--/.test(x.name))names.add(x.name)}
  byId('characterOptions').replaceChildren(...[...names].sort().map(n=>new Option(n,n)));renderCurrent();
@@ -320,7 +322,7 @@ function printChecklist(status,series){
  for(const c of collections.filter(c=>series==='all'||c.id===series)){
   const rows=(catalog?catalogByGroup.get(c.id)||[]:legacyCards(c)).filter(x=>status==='all'||status==='owned'&&qty(x.k)>0||status==='missing'&&!qty(x.k)||status==='wishlist'&&state[x.k+'|wish']);if(!rows.length)continue;print.append(make('h2','',c.name));const grid=make('div','print-grid');for(const x of rows)grid.append(make('div','print-row',(qty(x.k)?'☑ ':'☐ ')+(x.name||x.r+' '+(x.i+1))+' · '+displayCode(x)+' · '+x.r));print.append(grid)
  }
- print.append(make('p','','Card facts: MLP Merch — data.mlpmerch.com/kayou-cards/; Chinese edition checklist: Kura Kira — kurakira.app'));byId('dialog').close();window.print();
+ print.append(make('p','','Card facts: MLP Merch — data.mlpmerch.com/kayou-cards/; Chinese checklist: Kura Kira — kurakira.app; photo references: PakraCards — pakracards.com/dex'));byId('dialog').close();window.print();
 }
 byId('printOpen').onclick=()=>{const mode=make('select');for(const [v,label] of [['owned','My collection'],['missing','Missing cards'],['wishlist','Wishlist'],['all','All cards']])mode.append(new Option(label,v));const series=make('select');series.append(new Option('All series','all'),...collections.map(c=>new Option(c.name,c.id)));const l1=make('label','','Cards');l1.append(mode);const l2=make('label','','Series');l2.append(series);const button=make('button','primary','Print or save as PDF');button.onclick=()=>printChecklist(mode.value,series.value);showDialog('Printable checklist',[l1,l2,make('p','muted','Choose one series to keep the checklist compact, or print all series.'),button])};
 let installPrompt=null;
@@ -423,7 +425,7 @@ window.addEventListener('online',()=>{if(activeUser)scheduleSync()});document.ad
 function makeCodeMatcher(rows){
  const ascii=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const sig=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[◊♦◆]/g,'◇').replace(/[^A-Z0-9◇※]/g,'');
- const families=['MLPME','MLPSE','FME','INT','RBE','BRE','SD','BP','TK','YH'];
+ const families=['MLPME','MLPSE','FME','INT','RBE','BRE','SD','BP','TK','YH','HY'];
  const byCode=new Map();
  for(const r of rows||[]){const k=ascii(r.code);if(!k)continue;let g=byCode.get(r.code);if(!g){g={code:r.code,key:k,signature:sig(r.code),family:families.find(f=>k.startsWith(f)),rows:[]};byCode.set(r.code,g)}g.rows.push(r)}
  const groups=[...byCode.values()];
@@ -616,7 +618,7 @@ function improveImage(source,region,style){
  const p=i*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}
  ctx.putImageData(im,0,0);return c
 }
-function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan').disabled=b||!scanSource;byId('rotateScan').disabled=b||!scanSource;byId('scanRegion').disabled=b;byId('scanMode').disabled=b;byId('focusCode').disabled=b||!scanSource;byId('focusApply').disabled=b||!manualCrop;}
+function setScanBusy(b){scanActive=b;byId('scanCancel').hidden=!b;byId('rescan').disabled=b||!scanSource;byId('rotateScan').disabled=b||!scanSource;byId('scanRegion').disabled=b;byId('scanMode').disabled=b;byId('scanScope').disabled=b;byId('focusCode').disabled=b||!scanSource;byId('focusApply').disabled=b||!manualCrop;}
 function setCropMode(on){focusMode=on;byId('scanPreviewWrap').classList.toggle('crop-active',on);byId('cropHint').hidden=!on;byId('focusApply').hidden=!on;byId('focusCode').textContent=on?'Done selecting':(isVisualMode()?'Select card area':'Select code area');drawCropBox()}
 function drawCropBox(){const el=byId('cropBox');el.hidden=!manualCrop;if(manualCrop){el.style.left=manualCrop[0]*100+'%';el.style.top=manualCrop[1]*100+'%';el.style.width=manualCrop[2]*100+'%';el.style.height=manualCrop[3]*100+'%'}byId('focusApply').disabled=!manualCrop||scanActive;}
 function cropPoint(e){const r=byId('scanPreview').getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]}
@@ -661,11 +663,12 @@ async function runCodeScan(){
 let visualIndexPromise=null,visualReferenceCache=new Map(),visualUnavailable=new Set(),visualRateLimited=false,visualController=null;
 function isVisualMode(){return byId('scanMode').value==='visual'}
 function refreshScanMode(){
- const imageMode=isVisualMode();byId('scanRegionWrap').hidden=imageMode;byId('focusApply').textContent=imageMode?'Scan selected card':'Scan selected code';
+ const imageMode=isVisualMode();byId('scanRegionWrap').hidden=imageMode;byId('scanScopeWrap').hidden=!imageMode;byId('focusApply').textContent=imageMode?'Scan selected card':'Scan selected code';
  byId('cropHint').textContent=imageMode?'Drag a box around the entire card, then scan the selected area.':'Drag a box around the complete printed code, then scan the selected area.';
- byId('scanIntro').textContent=imageMode?'Take a full-card photo. The scanner compares the card artwork against the catalog and shows the closest reference images.':'Photograph the printed card code for text recognition and code matching.';
+ byId('scanIntro').textContent=imageMode?'Take a full-card photo. The scanner compares artwork and shows the closest reference images. Choose a series for a more focused scan of newly added photos.':'Photograph the printed card code for text recognition and code matching.';
  if(!scanActive)setCropMode(false);byId('scanStatus').textContent=scanSource?'Ready to scan again.':'Take a photo of the whole card.';
 }
+byId('scanScope').onchange=()=>{byId('scanMatches').hidden=true;byId('scanStatus').textContent=scanSource?'Ready to scan again with this series.':'Take a photo of the whole card.'};
 byId('scanMode').onchange=()=>{manualCrop=null;byId('scanRegion').value='auto';byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanZoomWrap').hidden=true;refreshScanMode()};
 async function visualIndex(){
  if(visualIndexPromise)return visualIndexPromise;
@@ -683,36 +686,36 @@ function openVisualCard(card){
 function showVisualMatches(ranked,total,compared,building=false){
  const wrap=byId('scanMatches');wrap.replaceChildren();wrap.hidden=false;byId('rawScanDetails').hidden=true;
  const best=ranked[0];byId('scanStatus').textContent=building?'Comparing remaining reference photos…':best?'Review closest artwork matches':'No visual match available';
- wrap.append(make('p','visual-count','Compared '+fmt(compared)+' of '+fmt(total)+' catalog cards'+(building?' · loading remaining references…':compared<total?' · some reference images unavailable':'')+'.'));
- if(!best){wrap.append(make('p','muted','The image index could not be read. Try the printed-code mode or manual search.'));return}
+ wrap.append(make('p','visual-count','Compared '+fmt(compared)+' of '+fmt(total)+' selected catalog cards'+(building?' · loading remaining references…':compared<total?' · some reference images unavailable':'')+'.'));
+ if(!best){wrap.append(make('p','muted',building?'Loading available reference photos…':'No indexed matches yet. Try the selected series or printed-code mode.'));return}
  wrap.append(make('p','muted',best.score>62?'No strong match. These are the closest available images; try a clearer photo or check the printed code.':'Compare the artwork, edition and printed code before choosing. Similar-looking card variants may appear together.'));
  const grid=make('div','visual-result-list');for(const [i,result] of ranked.entries()){
   const row=catalog.find(x=>x.id===result.id);if(!row)continue;const b=make('button','visual-result');b.type='button';
-  const img=make('img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';if(row.preview&&safeURL(row.preview,['blogger.googleusercontent.com','.bp.blogspot.com']))img.src=row.preview;
+  const img=make('img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';if(row.preview&&safeCardImage(row.preview))img.src=row.preview;
   const info=make('span','visual-info');info.append(make('span','visual-rank',i===0?'Closest image match':'Similar artwork'),make('strong','',row.name),make('span','',row.series+' · '+row.subset+' · '+row.rarity),make('span','code',row.code),make('span','visual-open','Review card ›'));b.append(img,info);b.onclick=()=>openVisualCard(row);grid.append(b)
  }
- wrap.append(grid);if(compared<total&&!building){const p=make('p','muted','Cards without reference photos (including new Chinese sets) can still be browsed by series, name or listed number. Checklist IDs are not verified printed codes.');wrap.append(p)}
+ wrap.append(grid);if(compared<total&&!building){const p=make('p','muted','Some reference photos are still loading or unavailable. Choose the card’s series and scan again to focus on that set. Use the listed card number to confirm any match.');wrap.append(p)}
 }
-async function loadMissingVisual(rows,token,progress){
- if(visualRateLimited)return;const missing=rows.filter(r=>{const e=visualReferenceCache.get(r.id);return (!e||e.hash!==PonyVisual.hashUrl(r.preview||''))&&!visualUnavailable.has(r.id)&&safeURL(r.preview,['blogger.googleusercontent.com','.bp.blogspot.com'])}).slice(0,70);
+async function loadMissingVisual(rows,token,progress,focused=false){
+ if(visualRateLimited)return;const missing=rows.filter(r=>{const e=visualReferenceCache.get(r.id);return (!e||e.hash!==PonyVisual.hashUrl(r.preview||''))&&!visualUnavailable.has(r.id)&&safeCardImage(r.preview)}).slice(0,focused?200:70);
  let i=0,done=0,stop=false;const control=new AbortController();visualController=control;
  const get=async()=>{while(i<missing.length&&!stop&&token===scanToken){const r=missing[i++];try{
   const response=await fetch(r.preview,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:control.signal});if(response.status===429){visualRateLimited=true;stop=true;control.abort();break}if(!response.ok)throw Error('Image unavailable');const blob=await response.blob();const im=await decodeScanImage(blob);try{const f=PonyVisual.signature(im);visualReferenceCache.set(r.id,{id:r.id,hash:PonyVisual.hashUrl(r.preview),norm:PonyVisual.normalize(f)})}finally{im.close?.()}
  }catch(e){if(!control.signal.aborted)visualUnavailable.add(r.id)}finally{done++;if(token===scanToken)progress(done,missing.length)}}};
- const deadline=setTimeout(()=>{stop=true;control.abort()},18000);try{await Promise.all([get(),get(),get()])}finally{clearTimeout(deadline);if(visualController===control)visualController=null}
+ const deadline=setTimeout(()=>{stop=true;control.abort()},focused?45000:18000);try{await Promise.all([get(),get(),get()])}finally{clearTimeout(deadline);if(visualController===control)visualController=null}
 }
 async function runVisualScan(){
  if(!scanSource||scanActive)return;if(!catalog){byId('scanStatus').textContent='Wait for the card catalog to load, then scan again.';return}
  const token=++scanToken;setScanBusy(true);byId('scanMatches').hidden=true;byId('rawScanDetails').hidden=true;byId('scanZoomWrap').hidden=true;byId('scanCode').value='';
- let oriented,queries;
+ const focus=byId('scanScope').value,rows=focus==='all'?catalog:catalog.filter(r=>r.group===focus);let oriented,queries;
  try{
   byId('scanStatus').textContent='Finding the card artwork…';oriented=orientImage(scanSource,scanRotation);updatePreview(oriented);
   const rect=manualCrop?null:findCardRect(oriented);queries=PonyVisual.queries(oriented,rect,manualCrop);byId('scanZoomLabel').textContent='Detected card area';byId('scanZoom').src=queries.preview.toDataURL('image/jpeg',.90);byId('scanZoomWrap').hidden=false;
-  byId('scanStatus').textContent='Loading visual reference index…';await visualIndex();if(token!==scanToken)return;
-  let entries=visualEntries(catalog);byId('scanStatus').textContent='Comparing '+fmt(entries.length)+' reference cards…';await new Promise(r=>setTimeout(r,0));if(token!==scanToken)return;
-  let ranked=PonyVisual.rank(queries.variants,entries,8);showVisualMatches(ranked,catalog.length,entries.length,entries.length<catalog.length&&!visualRateLimited);
-  if(entries.length<catalog.length&&!visualRateLimited){await loadMissingVisual(catalog,token,(n,total)=>{if(token===scanToken)byId('scanStatus').textContent='Checking remaining artwork · '+n+' / '+total});if(token!==scanToken)return;entries=visualEntries(catalog);ranked=PonyVisual.rank(queries.variants,entries,8)}
-  showVisualMatches(ranked,catalog.length,entries.length,false);
+  byId('scanStatus').textContent='Loading visual reference index…';try{await visualIndex()}catch(e){if(!rows.some(r=>safeCardImage(r.preview)))throw e}if(token!==scanToken)return;
+  let entries=visualEntries(rows);byId('scanStatus').textContent='Comparing '+fmt(entries.length)+' reference cards…';await new Promise(r=>setTimeout(r,0));if(token!==scanToken)return;
+  let ranked=PonyVisual.rank(queries.variants,entries,8);showVisualMatches(ranked,rows.length,entries.length,entries.length<rows.length&&!visualRateLimited);
+  if(entries.length<rows.length&&!visualRateLimited){await loadMissingVisual(rows,token,(n,total)=>{if(token===scanToken)byId('scanStatus').textContent='Checking remaining artwork · '+n+' / '+total},focus!=='all');if(token!==scanToken)return;entries=visualEntries(rows);ranked=PonyVisual.rank(queries.variants,entries,8)}
+  showVisualMatches(ranked,rows.length,entries.length,false);
  }catch(e){if(token===scanToken){byId('scanStatus').textContent='Visual comparison could not finish.';byId('scanMatches').hidden=false;byId('scanMatches').textContent='Try scanning again or switch to printed-code recognition.'}}
  finally{if(queries?.preview)queries.preview.width=queries.preview.height=1;if(oriented)oriented.width=oriented.height=1;if(token===scanToken)setScanBusy(false)}
 }
