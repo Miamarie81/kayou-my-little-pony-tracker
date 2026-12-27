@@ -122,21 +122,22 @@ function renderCurrent(){
 }
 function navigateHandler(el){const v=el.dataset.view;if(v)navigate(v)}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigateHandler(b)));
+function displayCode(x){return (x.codeType==='checklist'?'Checklist ID: ':x.codeType==='source-code'?'Listed code: ':'')+(x.code||state[x.k+'|code']||'')}
 function cardArt(x){
- const a=make('a','art');a.href=x.url||SOURCE;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','View artwork for '+(x.name||x.r));
- const fallback=()=>a.replaceChildren(make('span','art-fallback',x.legacy?'Previous card slot':'View source image ↗'));
+ const a=make('a','art');a.href=x.url||SOURCE;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label',(x.codeType?'Open reference checklist for ':'View artwork for ')+(x.name||x.r));
+ const fallback=()=>a.replaceChildren(make('span','art-fallback',x.legacy?'Previous card slot':x.codeType?'Reference checklist ↗':'View source image ↗'));
  if(x.preview&&safeURL(x.preview,['blogger.googleusercontent.com','.bp.blogspot.com'])){
   const img=make('img');img.alt=(x.name||'Card')+' · '+(x.code||'');img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.addEventListener('error',fallback,{once:true});img.src=x.preview;a.append(img);
  }else fallback();
  return a;
 }
 function renderPocket(x,c){
- const p=make('div','pocket');const top=make('div','card-top');top.append(make('span','rarity',x.r),make('span','card-state','×'+qty(x.k)));p.append(top,cardArt(x),make('div','card-name',x.name||x.r+' '+(x.i+1)),make('div','code',x.code||state[x.k+'|code']||''),make('div','series',c.name));return p;
+ const p=make('div','pocket');const top=make('div','card-top');top.append(make('span','rarity',x.r),make('span','card-state','×'+qty(x.k)));p.append(top,cardArt(x),make('div','card-name',x.name||x.r+' '+(x.i+1)),make('div','code',displayCode(x)),make('div','series',c.name));return p;
 }
 function renderCard(c,x){
  const n=qty(x.k),wish=!!state[x.k+'|wish'],linked=x.legacy&&!!state[x.k+'|linked'];const el=make('div','card'+(n?' owned':''));
  el.dataset.card=x.k;const top=make('div','card-top');top.append(make('span','rarity',x.r+(x.legacy?' · '+String(x.i+1).padStart(2,'0'):'')),make('span','card-state',linked?'Linked':n?'Collected':'Missing'));el.append(top);
- if(!x.legacy){el.append(cardArt(x),make('div','card-name',x.name),make('div','code',x.code))}
+ if(!x.legacy){el.append(cardArt(x),make('div','card-name',x.name),make('div','code',displayCode(x)))}
  else{const input=make('input');input.placeholder='Printed code';input.value=String(state[x.k+'|code']||'');input.setAttribute('aria-label','Previous card code');input.disabled=linked;input.addEventListener('change',()=>{change(()=>{if(input.value.trim())state[x.k+'|code']=input.value.trim();else delete state[x.k+'|code']});migrateLegacy();renderCurrent()});el.append(input,make('span','muted',linked?'Linked to catalog':'Enter the exact printed code to match this entry.'))}
  if(n){const buttons=make('div','card-actions');const minus=make('button','','−'),plus=make('button','','+');minus.disabled=linked;plus.disabled=linked;minus.setAttribute('aria-label','Remove one copy of '+(x.name||x.r));plus.setAttribute('aria-label','Add one copy of '+(x.name||x.r));minus.onclick=()=>change(()=>{if(qty(x.k)>1)state[x.k]=qty(x.k)-1;else delete state[x.k]},'Copy removed');plus.onclick=()=>change(()=>addCopy(x),'Copy added');buttons.append(minus,make('span','',n+' cop'+(n===1?'y':'ies')),plus);el.append(buttons)}
  else{const add=make('button','add-card','Add to collection');add.disabled=linked;add.onclick=()=>change(()=>addCopy(x),'Added to your collection');el.append(add)}
@@ -234,7 +235,7 @@ function validateCatalog(data){
  // Two source images were paired to opposite printed codes. Correct only the verified swapped filenames.
  const fixA=data.cards.find(x=>x.id==='kcfecfmes4sr003l2'),fixB=data.cards.find(x=>x.id==='kcfecfmes4sr023l2');
  const swapped=fixA&&fixB&&fixA.preview?.endsWith('S4-SR-023L2.jpg')&&fixB.preview?.endsWith('S4-SR-003L2.jpg');
- const rows=swapped?data.cards.map(x=>x.id===fixA.id?{...x,preview:fixB.preview}:x.id===fixB.id?{...x,preview:fixA.preview}:x):data.cards,ids=new Set(),groupMap=new Map();for(const r of rows){if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name||typeof r.code!=='string'||!r.code||typeof r.rarity!=='string'||!r.rarity||typeof r.group!=='string'||!safeURL(r.url,['data.mlpmerch.com']))throw Error('Invalid card catalog');ids.add(r.id);const a=groupMap.get(r.group)||[];a.push({...r,r:r.rarity,k:'card|'+r.id,legacy:false});groupMap.set(r.group,a)}
+ const rows=swapped?data.cards.map(x=>x.id===fixA.id?{...x,preview:fixB.preview}:x.id===fixB.id?{...x,preview:fixA.preview}:x):data.cards,ids=new Set(),groupMap=new Map();for(const r of rows){if(typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.name!=='string'||!r.name||typeof r.code!=='string'||!r.code||typeof r.rarity!=='string'||!r.rarity||typeof r.group!=='string'||!safeURL(r.url,['data.mlpmerch.com','kurakira.app']))throw Error('Invalid card catalog');ids.add(r.id);const a=groupMap.get(r.group)||[];a.push({...r,r:r.rarity,k:'card|'+r.id,legacy:false});groupMap.set(r.group,a)}
  for(const b of BASE_COLLECTIONS){if((groupMap.get(b.id)||[]).length<b.rarities.reduce((n,x)=>n+x[1],0))throw Error('Previous series missing');}
  if(catalog&&catalog.some(c=>!ids.has(c.id)))throw Error('Previous card IDs missing');
  return {rows,groupMap};
@@ -244,7 +245,7 @@ function installCatalog(data,origin){
  const next=BASE_COLLECTIONS.map(c=>clone(c));for(const [id,a] of groupMap){
   if(next.some(c=>c.id===id))continue;const m=metadata.get(id)||{},counts=new Map();for(const x of a)counts.set(x.r,(counts.get(x.r)||0)+1);
   const order=Array.isArray(m.rarities)?m.rarities.filter(r=>counts.has(r)): [...counts.keys()].reverse();for(const r of counts.keys())if(!order.includes(r))order.push(r);
-  next.push({id,name:String(m.name||a[0].series+' · '+a[0].subset||id),group:m.group==='Trading Card Game'?'Trading Card Game':'Friendship Eternal',url:safeURL(m.url,['data.mlpmerch.com','www.kayouofficial.com'])?m.url:SOURCE,rarities:order.map(r=>[r,counts.get(r)])});
+  next.push({id,name:String(m.name||a[0].series+' · '+a[0].subset||id),group:m.group==='Trading Card Game'?'Trading Card Game':'Friendship Eternal',url:safeURL(m.url,['data.mlpmerch.com','www.kayouofficial.com','kurakira.app'])?m.url:SOURCE,rarities:order.map(r=>[r,counts.get(r)])});
  }
  collections=next;catalog=rows;catalogByGroup=groupMap;catalogOrigin=origin;catalogUpdated=String(data.updated||'');cardByKey=new Map([...groupMap.values()].flat().map(x=>[x.k,x]));
  for(const c of BASE_COLLECTIONS)for(const x of legacyCards(c))if(!cardByKey.has(x.k))cardByKey.set(x.k,x);
@@ -254,12 +255,23 @@ function installCatalog(data,origin){
  byId('characterOptions').replaceChildren(...[...names].sort().map(n=>new Option(n,n)));renderCurrent();
 }
 async function requestJson(url,ms=8000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);try{const r=await fetch(url,{cache:'no-cache',signal:controller.signal});if(!r.ok)throw Error('Catalog request failed');return await r.json()}finally{clearTimeout(timer)}}
+function mergeCatalog(base,extra){
+ if(!extra)return base;
+ if(!Array.isArray(base?.cards)||!Array.isArray(extra.cards)||!Array.isArray(extra.groups))throw Error('Invalid supplemental catalog');
+ const byId=new Map(base.cards.map(c=>[c.id,c]));for(const c of extra.cards){if(!byId.has(c.id))byId.set(c.id,c)}
+ const groupMap=new Map((base.groups||[]).map(g=>[g.id,g]));for(const g of extra.groups){if(!groupMap.has(g.id))groupMap.set(g.id,g)}
+ return {...base,cards:[...byId.values()],groups:[...groupMap.values()],updated:[base.updated,extra.updated].filter(Boolean).sort().at(-1)};
+}
 async function loadCatalog(manual=false){
- if(loadingCatalog)return;loadingCatalog=true;renderCurrent();let local=null,remote=null,failed=false;
- try{local=await requestJson('./catalog.json',10000);if(!catalog||local.cards.length>=catalog.length)installCatalog(local,'Published catalog')}catch(e){failed=true}
- try{remote=await requestJson(RAW,8000);installCatalog(remote,'Latest catalog');failed=false}catch(e){}
- loadingCatalog=false;byId('catalogStatus').textContent=catalog?fmt(catalog.length)+' cards · '+(catalogUpdated?'Updated '+new Date(catalogUpdated).toLocaleDateString():catalogOrigin):'Unable to load catalog.';
- renderCurrent();if(manual)toast(remote?'Catalog checked successfully':catalog?'Using the most recent available catalog':'Catalog check failed');
+ if(loadingCatalog)return;loadingCatalog=true;renderCurrent();let local=null,remote=null,extra=null,remoteOk=false;
+ const extraPromise=requestJson('./catalog-cn.json',10000).catch(()=>null);
+ const localPromise=requestJson('./catalog.json',10000).catch(()=>null);
+ const remotePromise=requestJson(RAW,8000).catch(()=>null);
+ [local,extra]=await Promise.all([localPromise,extraPromise]);
+ try{if(local){const merged=mergeCatalog(local,extra);if(!catalog||merged.cards.length>=catalog.length)installCatalog(merged,'Published catalog')}}catch(e){}
+ try{remote=await remotePromise;if(remote){installCatalog(mergeCatalog(remote,extra),'Latest catalog');remoteOk=true}}catch(e){}
+ loadingCatalog=false;byId('catalogStatus').textContent=catalog?fmt(catalog.length)+' cards · '+(catalogUpdated?'Updated '+new Date(catalogUpdated).toLocaleDateString():catalogOrigin)+(!extra?' · Chinese supplement unavailable; try refreshing':''):'Unable to load catalog.';
+ renderCurrent();if(manual)toast(remoteOk&&extra?'Catalog checked successfully':catalog?'Using the most recent available catalog':'Catalog check failed');
 }
 byId('refreshCatalog').onclick=()=>loadCatalog(true);
 
@@ -306,9 +318,9 @@ byId('shareSummary').onclick=shareSummary;byId('shareStats').onclick=shareSummar
 function printChecklist(status,series){
  const print=byId('printArea');print.replaceChildren(make('h1','','Pony Card Vault checklist'),make('p','',status==='all'?'All listed cards':status==='missing'?'Missing cards':status==='owned'?'Collected cards':'Wishlist'));
  for(const c of collections.filter(c=>series==='all'||c.id===series)){
-  const rows=(catalog?catalogByGroup.get(c.id)||[]:legacyCards(c)).filter(x=>status==='all'||status==='owned'&&qty(x.k)>0||status==='missing'&&!qty(x.k)||status==='wishlist'&&state[x.k+'|wish']);if(!rows.length)continue;print.append(make('h2','',c.name));const grid=make('div','print-grid');for(const x of rows)grid.append(make('div','print-row',(qty(x.k)?'☑ ':'☐ ')+(x.name||x.r+' '+(x.i+1))+' · '+(x.code||state[x.k+'|code']||'')+' · '+x.r));print.append(grid)
+  const rows=(catalog?catalogByGroup.get(c.id)||[]:legacyCards(c)).filter(x=>status==='all'||status==='owned'&&qty(x.k)>0||status==='missing'&&!qty(x.k)||status==='wishlist'&&state[x.k+'|wish']);if(!rows.length)continue;print.append(make('h2','',c.name));const grid=make('div','print-grid');for(const x of rows)grid.append(make('div','print-row',(qty(x.k)?'☑ ':'☐ ')+(x.name||x.r+' '+(x.i+1))+' · '+displayCode(x)+' · '+x.r));print.append(grid)
  }
- print.append(make('p','','Card facts: MLP Merch — data.mlpmerch.com/kayou-cards/'));byId('dialog').close();window.print();
+ print.append(make('p','','Card facts: MLP Merch — data.mlpmerch.com/kayou-cards/; Chinese edition checklist: Kura Kira — kurakira.app'));byId('dialog').close();window.print();
 }
 byId('printOpen').onclick=()=>{const mode=make('select');for(const [v,label] of [['owned','My collection'],['missing','Missing cards'],['wishlist','Wishlist'],['all','All cards']])mode.append(new Option(label,v));const series=make('select');series.append(new Option('All series','all'),...collections.map(c=>new Option(c.name,c.id)));const l1=make('label','','Cards');l1.append(mode);const l2=make('label','','Series');l2.append(series);const button=make('button','primary','Print or save as PDF');button.onclick=()=>printChecklist(mode.value,series.value);showDialog('Printable checklist',[l1,l2,make('p','muted','Choose one series to keep the checklist compact, or print all series.'),button])};
 let installPrompt=null;
@@ -411,7 +423,7 @@ window.addEventListener('online',()=>{if(activeUser)scheduleSync()});document.ad
 function makeCodeMatcher(rows){
  const ascii=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const sig=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/[◊♦◆]/g,'◇').replace(/[^A-Z0-9◇※]/g,'');
- const families=['MLPME','MLPSE','FME','INT','RBE','BRE','SD','BP','TK'];
+ const families=['MLPME','MLPSE','FME','INT','RBE','BRE','SD','BP','TK','YH'];
  const byCode=new Map();
  for(const r of rows||[]){const k=ascii(r.code);if(!k)continue;let g=byCode.get(r.code);if(!g){g={code:r.code,key:k,signature:sig(r.code),family:families.find(f=>k.startsWith(f)),rows:[]};byCode.set(r.code,g)}g.rows.push(r)}
  const groups=[...byCode.values()];
@@ -553,7 +565,7 @@ function loadOCR(){
  const timer=setTimeout(()=>{s.remove();ocrLoading=null;reject(Error('Recognition download timed out'))},30000);
  s.onload=()=>{clearTimeout(timer);resolve()};s.onerror=()=>{clearTimeout(timer);ocrLoading=null;reject(Error('Text recognition could not load'))};document.head.append(s)});return ocrLoading
 }
-function getMatcher(){if(matcherCatalog!==catalog||!matcherCache){matcherCatalog=catalog;matcherCache=makeCodeMatcher(catalog||[])}return matcherCache}
+function getMatcher(){if(matcherCatalog!==catalog||!matcherCache){matcherCatalog=catalog;matcherCache=makeCodeMatcher((catalog||[]).filter(r=>r.codeType!=='checklist'))}return matcherCache}
 let scanExactCode='',scanExactId='';
 function jumpToCode(code,exact=false){scanExactId='';legacyMode=false;navigate('browse',{keepFilters:false});byId('search').value=code;selectedSearch=code;scanExactCode=exact?code:'';renderLibrary()}
 function showScanMatches(results,text,complete=true){
@@ -679,7 +691,7 @@ function showVisualMatches(ranked,total,compared,building=false){
   const img=make('img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';if(row.preview&&safeURL(row.preview,['blogger.googleusercontent.com','.bp.blogspot.com']))img.src=row.preview;
   const info=make('span','visual-info');info.append(make('span','visual-rank',i===0?'Closest image match':'Similar artwork'),make('strong','',row.name),make('span','',row.series+' · '+row.subset+' · '+row.rarity),make('span','code',row.code),make('span','visual-open','Review card ›'));b.append(img,info);b.onclick=()=>openVisualCard(row);grid.append(b)
  }
- wrap.append(grid);if(compared<total&&!building){const p=make('p','muted','Unavailable reference photos can be compared when they become accessible. You can also search using the printed code.');wrap.append(p)}
+ wrap.append(grid);if(compared<total&&!building){const p=make('p','muted','Cards without reference photos (including new Chinese sets) can still be browsed by series, name or listed number. Checklist IDs are not verified printed codes.');wrap.append(p)}
 }
 async function loadMissingVisual(rows,token,progress){
  if(visualRateLimited)return;const missing=rows.filter(r=>{const e=visualReferenceCache.get(r.id);return (!e||e.hash!==PonyVisual.hashUrl(r.preview||''))&&!visualUnavailable.has(r.id)&&safeURL(r.preview,['blogger.googleusercontent.com','.bp.blogspot.com'])}).slice(0,70);
