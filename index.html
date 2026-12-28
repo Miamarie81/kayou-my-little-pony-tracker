@@ -7,23 +7,28 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<title>Pony Card Vault</title><link rel="stylesheet" href="vault-v3.css?v=visual1">
+<title>Pony Card Vault</title><link rel="stylesheet" href="vault-v3.css?v=binder1">
 </head><body>
 <header class="app-header"><div class="brand"><div class="brandmark"><span>♡</span></div><div><h1>Pony Card Vault</h1><p>KAYOU collection tracker</p></div></div><button class="pill icon-button" id="themeToggle" aria-label="Toggle light or dark mode">☾</button></header>
 <main>
 <div id="toast" class="toast" role="status" hidden></div>
 <section id="homePage" class="page">
- <div class="hero"><div><p class="eyebrow">YOUR COLLECTION</p><h2 id="greeting">Welcome to your vault ♡</h2><p id="homeMessage">Let's find the next card for your collection.</p><div class="hero-buttons"><button class="primary" data-view="collection">My collection</button><button class="secondary" data-view="scan">Scan a card</button></div></div><div class="hero-card" aria-hidden="true"><div class="hero-card-inner">♡<span>✦</span></div></div></div>
+ <div class="hero"><div><p class="eyebrow">YOUR COLLECTION</p><h2 id="greeting">Welcome to your vault ♡</h2><p id="homeProfile" class="profile-detail" hidden></p><p id="homeMessage">Let's find the next card for your collection.</p><div class="hero-buttons"><button class="primary" data-view="collection">My collection</button><button class="secondary" data-view="scan">Scan a card</button></div></div><div class="hero-card" aria-hidden="true"><div class="hero-card-inner"><b id="heroAvatar">♡</b><span>✦</span></div></div></div>
  <div class="stats" id="homeStats"></div>
- <section class="panel"><div class="section-header"><h2>Collection progress</h2><button class="text-button" data-view="stats">View statistics →</button></div><div class="progressbar"><div id="homeBar"></div></div><p id="homeProgress" class="muted"></p><div id="homeSeries" class="series-progress"></div></section>
- <section class="panel"><h2>Quick access</h2><div class="quick-grid">
+ <section class="panel" id="homeProgressPanel"><div class="section-header"><h2>Collection progress</h2><button class="text-button" data-view="stats">View statistics →</button></div><div class="progressbar"><div id="homeBar"></div></div><p id="homeProgress" class="muted"></p><div id="homeSeries" class="series-progress"></div></section>
+ <section class="panel" id="homeQuickPanel"><h2>Quick access</h2><div class="quick-grid">
  <button data-view="binder"><span class="quick-symbol">▤</span>Virtual binder</button><button data-view="duplicates"><span class="quick-symbol">▣</span>Duplicates</button><button data-view="wishlist"><span class="quick-symbol">♡</span>Wishlist</button><button data-view="stats"><span class="quick-symbol">▥</span>Recaps</button><button data-view="scan"><span class="quick-symbol">◎</span>Scan a card</button><button data-view="settings"><span class="quick-symbol">⚙</span>Settings</button>
  </div></section>
+ <section class="panel museum-panel" id="homeMuseum"><div class="section-header"><div><h2>My card museum</h2><p class="muted">Your favorite collected cards</p></div><button class="secondary" id="openFavorites">See favorites</button></div><div class="museum-grid" id="museumCards"></div></section>
  <section class="panel" id="recentPanel"><div class="section-header"><h2>Recently collected</h2><button class="text-button" data-view="collection">View all →</button></div><div id="recentCards" class="recent-grid"></div></section>
  <section class="panel cloud-prompt" id="cloudPrompt"><div><h2>Keep your vault with you</h2><p class="muted" id="homeSyncStatus">Sign in to sync your collection securely across devices.</p></div><button class="secondary" data-view="account">Account & sync</button></section>
 </section>
 <section id="libraryPage" class="page" hidden>
   <div class="page-title"><div><p class="eyebrow" id="libraryKicker">CARD LIBRARY</p><h2 id="libraryTitle">Browse cards</h2><p id="libraryIntro" class="muted"></p></div><button class="icon-button" data-view="scan" aria-label="Scan card">◎</button></div><div class="button-row" id="collectionShortcuts" hidden><button class="secondary" data-view="collection">Collection</button><button class="secondary" data-view="binder">Binder</button><button class="secondary" data-view="duplicates">Duplicates</button></div>
+  <section class="binder-studio" id="binderStudio" hidden>
+   <div class="binder-cover" id="binderCover" data-cover="rose"><div class="binder-cover-spine"></div><div class="cover-emblem" id="binderEmblem" aria-hidden="true">♡</div><div class="cover-info"><p class="cover-subtitle">MY CARD BINDER</p><h2 id="binderName">My pony collection</h2><p id="binderOwnedCount"></p></div><button id="binderCustomize" class="cover-button">Customize</button></div>
+   <div class="panel binder-tools"><div class="binder-tools-grid"><label>Binder view<select id="binderView"><option value="owned">My collected cards</option><option value="checklist">Full checklist (missing slots)</option><option value="favorites">My favorites</option></select></label><label>Pockets per page<select id="binderSize"><option value="4">4 · large cards</option><option value="6">6 · medium cards</option><option value="9">9 · classic binder</option></select></label><button class="secondary" id="binderArrange" aria-pressed="false">Arrange cards</button></div><p id="arrangeHint" class="muted" hidden>Drag cards on a computer, or use the earlier/later buttons to rearrange them on any device. Your custom order is saved.</p></div>
+  </section>
   <div class="panel filter-panel">
     <div class="search-row"><input type="search" id="search" placeholder="Search name or printed code" aria-label="Search cards"><button class="primary" id="searchButton">Search</button></div>
     <div class="filters">
@@ -39,7 +44,7 @@
   </div>
   <p class="notice" id="catalogMessage" role="status">Loading card catalog…</p>
   <div id="legacyControls" class="panel small-panel" hidden><p class="muted" id="legacySummary"></p><button class="secondary" id="legacyToggle">Review older checklist</button></div>
-  <div id="binderControls" class="binder-controls" hidden><button id="binderPrev" class="secondary">‹ Previous</button><span id="binderPageText"></span><button class="secondary" id="binderNext">Next ›</button></div>
+  <div id="binderControls" class="binder-controls" hidden><button id="binderPrev" class="secondary">‹ Previous</button><div class="binder-page-select"><span id="binderPageText" aria-live="polite"></span><label class="page-jump">Go to page<input id="binderJump" type="number" min="1" value="1" inputmode="numeric"></label></div><button class="secondary" id="binderNext">Next ›</button></div>
   <div id="collections"></div>
 </section>
 <section id="scanPage" class="page" hidden>
@@ -60,8 +65,10 @@
 </section>
 <section id="settingsPage" class="page" hidden>
  <div class="page-title"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Vault settings</h2></div></div><button class="secondary" data-view="account">Account &amp; cloud sync</button>
- <section class="panel"><h2>Personalize</h2><label>Nickname (optional)<input id="nickname" maxlength="30" placeholder="Collector nickname"></label><button class="primary" id="saveNickname">Save nickname</button><h3>Appearance</h3><div class="theme-buttons"><button class="secondary" id="lightMode">☀ Light</button><button class="secondary" id="darkMode">☾ Dark</button><button class="secondary" id="systemMode">System</button></div>
- <h3>Color palette</h3><div class="swatches" id="themeSwatches"></div><label>Custom accent <input type="color" id="customColor" value="#b85c88"></label><button class="secondary" id="customTheme">Apply custom color</button></section>
+ <section class="panel"><h2>Personalize</h2><label>Nickname (optional)<input id="nickname" maxlength="30" placeholder="Collector nickname"></label><div class="profile-fields"><label>Profile symbol<select id="profileAvatar"><option value="♡">♡ Heart</option><option value="✦">✦ Star</option><option value="☾">☾ Moon</option><option value="✿">✿ Flower</option><option value="☁">☁ Cloud</option><option value="♢">♢ Gem</option><option value="🌈">🌈 Rainbow</option></select></label><label>Favorite pony<select id="favoritePony"><option value="">None selected</option><option>Twilight Sparkle</option><option>Pinkie Pie</option><option>Rainbow Dash</option><option>Fluttershy</option><option>Rarity</option><option>Applejack</option><option>Starlight Glimmer</option><option>Princess Celestia</option><option>Princess Luna</option><option>Sunset Shimmer</option><option>Spike</option><option>Other</option></select></label></div><button class="primary" id="saveNickname">Save profile</button><p class="muted">Your profile is private. It appears only in your vault.</p><h3>Appearance</h3><div class="theme-buttons"><button class="secondary" id="lightMode">☀ Light</button><button class="secondary" id="darkMode">☾ Dark</button><button class="secondary" id="systemMode">System</button></div>
+ <h3>Color palette</h3><div class="swatches" id="themeSwatches"></div><label>Custom accent <input type="color" id="customColor" value="#b85c88"></label><button class="secondary" id="customTheme">Apply custom color</button><h3>Background</h3><label>Pattern<select id="backgroundPattern"><option value="plain">Plain</option><option value="stars">Stardust</option><option value="hearts">Rose dots</option><option value="confetti">Rainbow confetti</option><option value="clouds">Soft clouds</option></select></label><label class="setting-check"><input type="checkbox" id="backgroundMotion"> Animate background</label><label class="setting-check"><input type="checkbox" id="reduceMotion"> Reduce motion and page animations</label><p class="muted">Appearance choices stay on this device.</p></section>
+ <section class="panel"><div class="section-header"><h2>Customize homepage</h2><button class="text-button" data-view="home">Preview home →</button></div><div id="widgetSettings" class="widget-settings"></div></section>
+ <section class="panel"><div class="section-header"><h2>Binder design</h2><button class="secondary" id="settingsBinderCustomize">Customize cover</button></div><p class="muted">Choose a cover, name, emblem, and holographic effect. Your binder design and favorites are saved with your vault.</p><div class="button-row"><button class="secondary" data-view="binder">Open binder</button><button class="secondary" id="settingsFavorites">Open favorites</button></div></section>
  <section class="panel"><h2>Custom collection categories</h2><p class="muted">Create labels such as "Favorites", "Display binder" or "Trade duplicates" and assign your cards to them.</p><div class="search-row"><input id="newCategory" maxlength="40" placeholder="New category name"><button class="primary" id="addCategory">Add</button></div><div id="categoriesList"></div></section>
  <section class="panel"><h2>Install Card Vault</h2><p class="muted">Add an app icon to your home screen for easy access. On iPhone or iPad, open this website in Safari, tap Share, then Add to Home Screen.</p><button class="primary" id="installApp">Install app</button><p class="muted" id="installStatus"></p></section>
  <section class="panel"><h2>Catalog updates</h2><p id="catalogStatus" class="muted">Checking catalog…</p><button class="secondary" id="refreshCatalog">Check for catalog updates</button><p class="muted">New North American catalog entries are checked against MLP Merch. Chinese series are kept in a separate checklist supplement.</p></section>
@@ -80,5 +87,5 @@
 <div id="printArea" aria-hidden="true"></div>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
 <script defer src="visual-match.js?v=visual1"></script>
-<script defer src="vault-v3.js?v=pakra1"></script>
+<script defer src="vault-v3.js?v=binder1"></script>
 </body></html>

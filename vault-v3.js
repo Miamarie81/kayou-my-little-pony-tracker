@@ -75,6 +75,7 @@ function migrateLegacy(){
  return altered;
 }
 let collections=BASE_COLLECTIONS.map(x=>clone(x)),catalog=null,catalogByGroup=new Map(),cardByKey=new Map(),catalogOrigin='',catalogUpdated='',loadingCatalog=false;
+let binderMode='owned',binderEditing=false,binderDirection='',binderDragKey='',binderGesture=null;
 let view='home',legacyMode=false,binderPage=0,sortMode=read(KEY+'_rarity_sort','default'),openGroups=new Set(),selectedSearch='';
 if(!['default','high','low','recent','name'].includes(sortMode))sortMode='default';
 const views=['home','browse','collection','wishlist','duplicates','binder','stats','scan','settings','account'];
@@ -105,7 +106,7 @@ function addCopy(x){const n=qty(x.k),at=now();state[x.k]=n+1;if(!n&&!state[x.k+'
 function toast(msg){const el=byId('toast');el.textContent=msg;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,2600)}
 function navigate(next,options={}){
  if(!views.includes(next))next='home';
- const prev=view;view=next;
+ const prev=view;view=next;if(next!=='binder'){binderEditing=false;binderDragKey='';binderGesture=null}
  if(libraryViews.has(next)&&next!==prev&&!options.keepFilters){resetFilters(false);binderPage=0;openGroups.clear()}
  if(next!=='browse')legacyMode=false;
  if(!options.noScroll)window.scrollTo({top:0,behavior:'instant'});
@@ -143,6 +144,7 @@ function renderCard(c,x){
  if(n){const buttons=make('div','card-actions');const minus=make('button','','−'),plus=make('button','','+');minus.disabled=linked;plus.disabled=linked;minus.setAttribute('aria-label','Remove one copy of '+(x.name||x.r));plus.setAttribute('aria-label','Add one copy of '+(x.name||x.r));minus.onclick=()=>change(()=>{if(qty(x.k)>1)state[x.k]=qty(x.k)-1;else delete state[x.k]},'Copy removed');plus.onclick=()=>change(()=>addCopy(x),'Copy added');buttons.append(minus,make('span','',n+' cop'+(n===1?'y':'ies')),plus);el.append(buttons)}
  else{const add=make('button','add-card','Add to collection');add.disabled=linked;add.onclick=()=>change(()=>addCopy(x),'Added to your collection');el.append(add)}
  const w=make('button','wishlist-button',wish?'♥ Wishlisted':'♡ Add to wishlist');w.setAttribute('aria-pressed',String(wish));w.disabled=linked;w.onclick=()=>change(()=>{if(state[x.k+'|wish'])delete state[x.k+'|wish'];else state[x.k+'|wish']=true},wish?'Removed from wishlist':'Added to wishlist');el.append(w);
+ if(!x.legacy&&n)el.append(makeFavoriteButton(x,'favorite-card-button'));
  if(!x.legacy&&(n||wish)&&categories().length){const cat=make('select');cat.setAttribute('aria-label','Assign collection category');cat.append(new Option('No category',''));for(const v of categories())cat.append(new Option(v,v));cat.value=String(state[x.k+'|category']||'');cat.onchange=()=>change(()=>{if(cat.value)state[x.k+'|category']=cat.value;else delete state[x.k+'|category']},'Category updated');el.append(cat)}
  return el;
 }
@@ -156,6 +158,7 @@ function renderHome(){
  const recent=byId('recentCards'),seen=new Set(),rows=[];
  for(const e of acquisitionEvents()){if(seen.has(e.card)||!qty(e.card))continue;const card=cardByKey.get(e.card);if(card){seen.add(e.card);rows.push(card)}if(rows.length>=6)break}
  recent.replaceChildren();if(!rows.length)recent.append(make('p','muted','Newly added cards will appear here.'));else rows.forEach(x=>{const c=collections.find(a=>a.id===x.group);if(c)recent.append(renderPocket(x,c))});
+ renderHomePersonal();
  byId('homeSyncStatus').textContent=activeUser?(cloudLast?'Cloud sync: '+cloudLast:'Signed in; your private vault will sync.'):'Sign in to sync your collection securely across devices.';
 }
 function resetFilters(render=true){
@@ -167,9 +170,9 @@ function updateOptions(){
  const series=byId('seriesFilter'),prevSeries=series.value||'all';const cs=collections.filter(c=>edition.value==='all'||editionName(c)===edition.value);series.replaceChildren(new Option('All series','all'),...cs.map(c=>new Option(c.name,c.id)));series.value=cs.some(c=>c.id===prevSeries)?prevSeries:'all';
  const rarity=byId('rarityFilter'),prevRarity=rarity.value||'all';const rs=[...new Set(cs.flatMap(c=>activeCards(c).map(x=>x.r)))].sort();rarity.replaceChildren(new Option('All rarities','all'),...rs.map(r=>new Option(r,r)));rarity.value=rs.includes(prevRarity)?prevRarity:'all';
  const cats=byId('categoryFilter'),old=cats.value;cats.replaceChildren(new Option('All categories','all'),...categories().map(a=>new Option(a,a)));cats.value=categories().includes(old)?old:'all';
- byId('raritySort').value=sortMode;
+ byId('raritySort').value=sortMode;const original=byId('raritySort').querySelector('option[value="default"]');if(original)original.textContent=view==='binder'&&binderMode==='owned'?'My custom order':'Original order';
 }
-function statusMatch(x){const n=qty(x.k),w=!!state[x.k+'|wish'];if(view==='collection'||view==='binder')return n>0;if(view==='duplicates')return n>1;if(view==='wishlist')return w;const f=byId('statusFilter').value;return f==='all'||f==='owned'&&n>0||f==='missing'&&!n||f==='wishlist'&&w}
+function statusMatch(x){const n=qty(x.k),w=!!state[x.k+'|wish'];if(view==='binder')return binderMode==='checklist'||(binderMode==='favorites'?n>0&&isFavorite(x):n>0);if(view==='collection')return n>0;if(view==='duplicates')return n>1;if(view==='wishlist')return w;const f=byId('statusFilter').value;return f==='all'||f==='owned'&&n>0||f==='missing'&&!n||f==='wishlist'&&w}
 function filteredGroups(){
  const edition=byId('editionFilter').value,series=byId('seriesFilter').value,r=byId('rarityFilter').value,cat=byId('categoryFilter').value,character=norm(byId('characterFilter').value.trim()),q=norm(selectedSearch.trim());
  return collections.filter(c=>(edition==='all'||editionName(c)===edition)&&(series==='all'||c.id===series)).map(c=>{
@@ -185,7 +188,7 @@ function filteredGroups(){
   return {c,all,visible:sortCards(c,filtered)}
  }).filter(a=>a.visible.length);
 }
-const libInfo={browse:'Search or browse the complete reference catalog.',collection:'Your collected cards, organized by series.',wishlist:'All cards saved to your wishlist.',duplicates:'Cards with more than one recorded copy.',binder:'Your collected cards arranged in nine-pocket binder pages.'};
+const libInfo={browse:'Search or browse the complete reference catalog.',collection:'Your collected cards, organized by series.',wishlist:'All cards saved to your wishlist.',duplicates:'Cards with more than one recorded copy.',binder:'Flip cards, personalize your cover, and arrange your collection.'};
 function renderLibrary(){
  byId('collectionShortcuts').hidden=view==='browse'||view==='wishlist';
  byId('libraryTitle').textContent=legacyMode?'Previous checklist':titles[view];byId('libraryIntro').textContent=legacyMode?'Older numbered entries stay available for printed-code matching.':libInfo[view];
@@ -195,12 +198,10 @@ function renderLibrary(){
  byId('legacyToggle').textContent=legacyMode?'Return to current catalog':'Review older checklist';
  byId('catalogMessage').textContent=catalog?fmt(catalog.length)+' reference cards · '+fmt(collections.length)+' collections'+(pending?' · '+pending+' unmatched older entries':''):(loadingCatalog?'Loading reference catalog…':'Catalog unavailable. Your older checklist remains saved.');
  const groups=filteredGroups(),count=groups.reduce((n,a)=>n+a.visible.length,0);byId('resultCount').textContent=fmt(count)+' matching card'+(count===1?'':'s');
- const root=byId('collections');root.replaceChildren();byId('binderControls').hidden=view!=='binder';
- if(!count){root.append(emptyState(view==='browse'?'No cards match these filters.':view==='duplicates'?'No duplicate cards found.':'No cards to display yet.',view==='browse'?null:'browse'));if(view==='binder'){byId('binderPrev').disabled=true;byId('binderNext').disabled=true;byId('binderPageText').textContent='Page 0 / 0'}return}
- if(view==='binder'){
-  const cards=groups.flatMap(g=>g.visible.map(x=>({x,c:g.c})));const pages=Math.ceil(cards.length/9);binderPage=Math.max(0,Math.min(pages-1,binderPage));byId('binderPageText').textContent='Page '+(binderPage+1)+' / '+pages;byId('binderPrev').disabled=binderPage===0;byId('binderNext').disabled=binderPage>=pages-1;const binder=make('div','binder');
-  const page=cards.slice(binderPage*9,binderPage*9+9);for(const {c,x} of page)binder.append(renderPocket(x,c));for(let i=page.length;i<9;i++)binder.append(make('div','pocket-empty','♡'));root.append(binder);return;
- }
+ const root=byId('collections');root.replaceChildren();byId('binderControls').hidden=view!=='binder';byId('binderStudio').hidden=view!=='binder';
+ if(view==='binder'){renderInteractiveBinder(root,groups,count);return;}
+ if(!count){root.append(emptyState(view==='browse'?'No cards match these filters.':view==='duplicates'?'No duplicate cards found.':'No cards to display yet.',view==='browse'?null:'browse'));return}
+
  for(const {c,all,visible} of groups){
   const details=make('details','collection');details.dataset.group=c.id;details.open=view!=='browse'||!!selectedSearch||byId('rarityFilter').value!=='all'||byId('seriesFilter').value!=='all'||!!byId('characterFilter').value||openGroups.has(c.id)||legacyMode;
   const summary=make('summary');summary.append(make('span','name',c.name),make('span','count',view==='browse'&&!legacyMode?all.filter(x=>qty(x.k)).length+' / '+all.length+' collected':visible.length+' card'+(visible.length===1?'':'s')));details.append(summary);
@@ -211,9 +212,9 @@ function renderLibrary(){
 function findCards(){scanExactCode='';scanExactId='';selectedSearch=byId('search').value;openGroups.clear();binderPage=0;renderLibrary()}
 byId('searchButton').onclick=findCards;byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')findCards()});byId('search').addEventListener('search',findCards);
 for(const id of ['editionFilter','seriesFilter','rarityFilter','characterFilter','categoryFilter','statusFilter'])byId(id).addEventListener('change',()=>{if(id==='editionFilter')byId('seriesFilter').value='all';binderPage=0;renderLibrary()});
-byId('raritySort').onchange=()=>{sortMode=byId('raritySort').value;write(KEY+'_rarity_sort',sortMode);binderPage=0;renderLibrary()};
+byId('raritySort').onchange=()=>{if(view==='binder')binderEditing=false;sortMode=byId('raritySort').value;write(KEY+'_rarity_sort',sortMode);binderPage=0;renderLibrary()};
 byId('clearFilters').onclick=()=>resetFilters();
-byId('binderPrev').onclick=()=>{binderPage--;renderLibrary()};byId('binderNext').onclick=()=>{binderPage++;renderLibrary()};
+byId('binderPrev').onclick=()=>turnBinder(-1);byId('binderNext').onclick=()=>turnBinder(1);
 byId('legacyToggle').onclick=()=>{legacyMode=!legacyMode;resetFilters(false);renderLibrary()};
 byId('legacyReview').onclick=()=>{navigate('browse');legacyMode=true;renderLibrary()};
 function renderStats(){
@@ -277,7 +278,7 @@ async function loadCatalog(manual=false){
 }
 byId('refreshCatalog').onclick=()=>loadCatalog(true);
 
-const PALETTES=[['Rose','#b85c88'],['Lavender','#8b6eb9'],['Mint','#3a856e'],['Peach','#bc745b'],['Sky','#537fb4'],['Berry','#9e4475']];
+const PALETTES=[['Rose','#b85c88'],['Twilight lavender','#8b6eb9'],['Fluttershy meadow','#3a856e'],['Applejack peach','#bc745b'],['Rainbow sky','#537fb4'],['Pinkie berry','#9e4475'],['Rarity pearl','#7460a0'],['Sunset glow','#b65c43'],['Moonlight','#626bb2'],['Spring blossom','#a85f8b'],['Summer ocean','#287e8d'],['Autumn amber','#a56b37'],['Winter frost','#547b9d']];
 let prefs=read(KEY+'_appearance',{mode:'system',color:'#b85c88'});if(!validObject(prefs))prefs={mode:'system',color:'#b85c88'};
 const systemDark=window.matchMedia('(prefers-color-scheme: dark)');
 function hexValid(v){return /^#[0-9a-f]{6}$/i.test(v)}
@@ -286,19 +287,20 @@ function readableText(hex){const a=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/
 function applyTheme(){
  const dark=prefs.mode==='dark'||prefs.mode==='system'&&systemDark.matches;document.documentElement.dataset.theme=dark?'dark':'light';
  const base=hexValid(prefs.color)?prefs.color:'#b85c88',accent=dark?mixWhite(base,.42):base;document.documentElement.style.setProperty('--accent',accent);document.documentElement.style.setProperty('--accent-text',readableText(accent));document.documentElement.style.setProperty('--pink',mixWhite(base,.6));
+ document.documentElement.dataset.pattern=['plain','stars','hearts','confetti','clouds'].includes(prefs.pattern)?prefs.pattern:'plain';document.documentElement.dataset.backgroundMotion=prefs.backgroundMotion?'on':'off';document.documentElement.dataset.reduceMotion=prefs.reduceMotion?'on':'off';
  byId('themeToggle').textContent=dark?'☀':'☾';byId('themeToggle').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');const m=document.querySelector('meta[name="theme-color"]');m.content=dark?'#1d161d':'#fff6fa';
 }
 function updateTheme(opts){prefs={...prefs,...opts};write(KEY+'_appearance',prefs);applyTheme();if(view==='settings')renderSettings()}
 systemDark.addEventListener?.('change',()=>{if(prefs.mode==='system')applyTheme()});
 byId('themeToggle').onclick=()=>updateTheme({mode:document.documentElement.dataset.theme==='dark'?'light':'dark'});byId('lightMode').onclick=()=>updateTheme({mode:'light'});byId('darkMode').onclick=()=>updateTheme({mode:'dark'});byId('systemMode').onclick=()=>updateTheme({mode:'system'});byId('customTheme').onclick=()=>updateTheme({color:byId('customColor').value});
 function renderSettings(){
- byId('nickname').value=String(state['meta|nickname']||'');byId('customColor').value=hexValid(prefs.color)?prefs.color:'#b85c88';
+ byId('nickname').value=String(state['meta|nickname']||'');renderPersonalSettings();byId('customColor').value=hexValid(prefs.color)?prefs.color:'#b85c88';
  for(const [id,mode] of [['lightMode','light'],['darkMode','dark'],['systemMode','system']]){const b=byId(id);b.setAttribute('aria-pressed',String(prefs.mode===mode));b.classList.toggle('primary',prefs.mode===mode);b.classList.toggle('secondary',prefs.mode!==mode)}
- byId('themeSwatches').replaceChildren();for(const [name,hex] of PALETTES){const b=make('button','swatch'+(prefs.color===hex?' active':''));b.style.background=hex;b.title=name;b.setAttribute('aria-label',name+' theme');b.setAttribute('aria-pressed',String(prefs.color===hex));b.onclick=()=>updateTheme({color:hex});byId('themeSwatches').append(b)}
+ byId('themeSwatches').replaceChildren();for(const [name,hex] of PALETTES){const b=make('button','palette-choice'+(prefs.color===hex?' active':''));const dot=make('span','palette-dot');dot.style.background=hex;b.append(dot,make('span','palette-name',name));b.title=name;b.setAttribute('aria-label',name+' theme');b.setAttribute('aria-pressed',String(prefs.color===hex));b.onclick=()=>updateTheme({color:hex});byId('themeSwatches').append(b)}
  const root=byId('categoriesList');root.replaceChildren();if(!categories().length)root.append(make('p','muted','No custom categories yet.'));for(const cat of categories()){const row=make('div','category-row');let n=Object.entries(state).filter(([k,v])=>k.endsWith('|category')&&v===cat&&qty(k.slice(0,-9))).length;const name=make('span','',cat+' · '+n+' collected');const del=make('button','text-button danger','Remove');del.onclick=()=>{if(confirm('Remove the category "'+cat+'"? Your cards will not be deleted.'))change(()=>{state['meta|categories']=categories().filter(x=>x!==cat);for(const k of Object.keys(state))if(k.endsWith('|category')&&state[k]===cat)delete state[k]},'Category removed')};row.append(name,del);root.append(row)}
  byId('catalogStatus').textContent=catalog?fmt(catalog.length)+' cards · '+(catalogUpdated?'Updated '+new Date(catalogUpdated).toLocaleDateString():catalogOrigin):loadingCatalog?'Checking catalog…':'Catalog unavailable.';
 }
-byId('saveNickname').onclick=()=>change(()=>{const name=byId('nickname').value.trim().slice(0,30);if(name)state['meta|nickname']=name;else delete state['meta|nickname']},'Nickname saved');
+byId('saveNickname').onclick=()=>change(()=>{const name=byId('nickname').value.trim().slice(0,30);if(name)state['meta|nickname']=name;else delete state['meta|nickname'];state['meta|profile']={avatar:byId('profileAvatar').value,pony:byId('favoritePony').value}},'Profile saved');
 byId('addCategory').onclick=()=>{const name=byId('newCategory').value.trim().slice(0,40);if(!name){toast('Enter a category name');return}if(categories().some(x=>norm(x)===norm(name))){toast('That category already exists');return}if(categories().length>=100){toast('Category limit reached');return}change(()=>{state['meta|categories']=[...categories(),name];byId('newCategory').value=''},'Category created')};
 function showDialog(title,children){byId('dialogTitle').textContent=title;byId('dialogBody').replaceChildren(...children);if(!byId('dialog').open)byId('dialog').showModal()}
 byId('closeDialog').onclick=()=>byId('dialog').close();
@@ -734,6 +736,114 @@ byId('rotateScan').onclick=()=>{if(!scanSource||scanActive)return;scanRotation=(
 byId('rescan').onclick=runScan;
 byId('scanRegion').onchange=()=>{if(byId('scanRegion').value==='selected'&&!manualCrop){setCropMode(true);toast(isVisualMode()?'Select a box around the card first.':'Select a box around the code first.')}};
 byId('scanFind').onclick=()=>{const code=byId('scanCode').value.trim();if(!code){toast('Enter or scan a card code first.');return}const found=getMatcher().find(code);if(found.length&&found[0].score===0&&found[0].code===code){jumpToCode(code,true);return}if(found.length){showScanMatches(new Map(found.map(x=>[x.code,{...x,hits:1}])),code,true);return}jumpToCode(code)};
+
+/* Private binder studio and personal display preferences. Keys are additive and sync with the existing vault. */
+const BINDER_COVERS=[['rose','Rose quartz'],['lavender','Twilight velvet'],['midnight','Moonlight leather'],['sky','Rainy sky'],['mint','Meadow green'],['honey','Golden orchard']];
+const BINDER_SYMBOLS=['♡','✦','☾','✿','☁','♢','🌈'];
+const BINDER_PONIES=['Twilight Sparkle','Pinkie Pie','Rainbow Dash','Fluttershy','Rarity','Applejack','Starlight Glimmer','Princess Celestia','Princess Luna','Sunset Shimmer','Spike','Other'];
+const WIDGETS=[['stats','Collection counts', 'homeStats'],['progress','Series progress','homeProgressPanel'],['quick','Quick access','homeQuickPanel'],['favorites','Favorite card museum','homeMuseum'],['recent','Recently collected','recentPanel']];
+function binderConfig(){
+ const v=validObject(state['meta|binder'])?state['meta|binder']:{};
+ return {name:typeof v.name==='string'&&v.name.trim()?v.name.trim().slice(0,42):'My pony collection',cover:BINDER_COVERS.some(c=>c[0]===v.cover)?v.cover:'rose',symbol:BINDER_SYMBOLS.includes(v.symbol)?v.symbol:'♡',size:[4,6,9].includes(Number(v.size))?Number(v.size):9,holo:v.holo!==false};
+}
+function personalProfile(){
+ const v=validObject(state['meta|profile'])?state['meta|profile']:{};
+ return {avatar:BINDER_SYMBOLS.includes(v.avatar)?v.avatar:'♡',pony:BINDER_PONIES.includes(v.pony)?v.pony:''};
+}
+function isFavorite(x){return state[x.k+'|favorite']===true}
+function makeFavoriteButton(x,cls='binder-favorite'){
+ const f=isFavorite(x),b=make('button',cls,f?'★ Favorite':'☆ Favorite');b.type='button';b.setAttribute('aria-pressed',String(f));b.setAttribute('aria-label',(f?'Remove favorite: ':'Mark favorite: ')+(x.name||x.r));b.title=f?'Remove from favorites':'Add to favorites';
+ b.onclick=e=>{e.stopPropagation();change(()=>{if(f)delete state[x.k+'|favorite'];else state[x.k+'|favorite']=true},f?'Removed from favorites':'Added to favorites')};return b;
+}
+function favoriteRows(){return realCards().filter(x=>qty(x.k)>0&&isFavorite(x))}
+function openFavoriteBinder(){binderMode='favorites';binderEditing=false;binderPage=0;navigate('binder',{keepFilters:false})}
+function renderHomePersonal(){
+ const profile=personalProfile(),widget=validObject(state['meta|homeWidgets'])?state['meta|homeWidgets']:{};
+ byId('heroAvatar').textContent=profile.avatar;byId('homeProfile').hidden=!profile.pony;byId('homeProfile').textContent=profile.pony?'Favorite pony: '+profile.pony:'';
+ for(const [k,,id] of WIDGETS)byId(id).hidden=widget[k]===false;
+ const root=byId('museumCards');root.replaceChildren();const fav=favoriteRows();
+ if(!fav.length){const msg=make('div','museum-empty');msg.append(make('span','museum-empty-symbol','☆'),make('p','','Your favorites belong here.'),make('p','muted','Tap the star on a collected card to display it in your museum.'));root.append(msg)}
+ else for(const x of fav.slice(0,6)){const group=collections.find(c=>c.id===x.group);if(!group)continue;const item=make('div','museum-display');item.append(renderPocket(x,group),make('div','museum-plinth','★'));root.append(item)}
+}
+function renderPersonalSettings(){
+ const v=personalProfile(),w=validObject(state['meta|homeWidgets'])?state['meta|homeWidgets']:{};
+ byId('profileAvatar').value=v.avatar;byId('favoritePony').value=v.pony;
+ byId('backgroundPattern').value=['plain','stars','hearts','confetti','clouds'].includes(prefs.pattern)?prefs.pattern:'plain';byId('backgroundMotion').checked=!!prefs.backgroundMotion;byId('reduceMotion').checked=!!prefs.reduceMotion;
+ const root=byId('widgetSettings');root.replaceChildren();for(const [k,label] of WIDGETS){const l=make('label','widget-row'),box=make('input');box.type='checkbox';box.checked=w[k]!==false;box.onchange=()=>change(()=>{const old=validObject(state['meta|homeWidgets'])?state['meta|homeWidgets']:{};state['meta|homeWidgets']={...old,[k]:box.checked}},'Homepage updated');l.append(make('span','',label),box);root.append(l)}
+}
+function coverDialog(){
+ const config=binderConfig(),wrapper=make('div','binder-design-form'),preview=make('div','cover-preview');const em=make('span','cover-preview-symbol',config.symbol),title=make('strong','',config.name);preview.dataset.cover=config.cover;preview.append(em,title);
+ const titleInput=make('input');titleInput.maxLength=42;titleInput.value=config.name;titleInput.placeholder='Binder name';
+ const cover=make('select');for(const [v,label] of BINDER_COVERS)cover.append(new Option(label,v));cover.value=config.cover;
+ const symbol=make('select');for(const x of BINDER_SYMBOLS)symbol.append(new Option(x,x));symbol.value=config.symbol;
+ const holo=make('input');holo.type='checkbox';holo.checked=config.holo;const holoLabel=make('label','setting-check');holoLabel.append(holo,document.createTextNode('Holographic card effect'));
+ function control(label,input){const l=make('label','',label);l.append(input);return l}
+ const refresh=()=>{preview.dataset.cover=cover.value;em.textContent=symbol.value;title.textContent=titleInput.value.trim()||'My pony collection'};titleInput.oninput=refresh;cover.onchange=refresh;symbol.onchange=refresh;
+ const save=make('button','primary','Save binder design');save.onclick=()=>{byId('dialog').close();change(()=>{state['meta|binder']={...binderConfig(),name:titleInput.value.trim().slice(0,42)||'My pony collection',cover:cover.value,symbol:symbol.value,holo:holo.checked}},'Binder customized')};
+ wrapper.append(preview,control('Binder name',titleInput),control('Cover style',cover),control('Cover emblem',symbol),holoLabel,save);showDialog('Customize your binder',[wrapper]);
+}
+function sortedBySavedOrder(rows,order){
+ const pos=new Map();if(Array.isArray(order))for(const id of order)if(typeof id==='string'&&!pos.has(id))pos.set(id,pos.size);
+ return rows.slice().sort((a,b)=>(pos.get(a.x.k)??Infinity)-(pos.get(b.x.k)??Infinity)||0);
+}
+function rearrangeKeys(keys,source,target){
+ const result=keys.slice(),from=result.indexOf(source),to=result.indexOf(target);
+ if(from<0||to<0||from===to)return result;result.splice(from,1);result.splice(to,0,source);return result;
+}
+function moveBinderCard(source,target,newPage){
+ if(!binderEditing||binderMode!=='owned'||source===target)return;
+ const cards=realCards().filter(x=>qty(x.k)>0).map(x=>({x})),before=sortedBySavedOrder(cards,state['meta|binderOrder']).map(v=>v.x.k);
+ if(!before.includes(source)||!before.includes(target))return;const after=rearrangeKeys(before,source,target);if(Number.isInteger(newPage))binderPage=newPage;
+ change(()=>{state['meta|binderOrder']=after},'Binder order saved');
+}
+function turnBinder(n){if(view!=='binder')return;binderDirection=n>0?'forward':'back';binderPage=Math.max(0,binderPage+n);renderLibrary()}
+function binderImage(x){
+ const face=make('span','binder-art');if(x.preview&&safeCardImage(x.preview)){const pic=make('img');pic.alt='';pic.loading='lazy';pic.decoding='async';pic.referrerPolicy='no-referrer';pic.draggable=false;pic.src=x.preview;pic.onerror=()=>face.replaceChildren(make('span','binder-art-placeholder','Image unavailable'));face.append(pic)}else face.append(make('span','binder-art-placeholder','Image unavailable'));return face;
+}
+function renderInteractivePocket(row,rows,position,cfg){
+ const {x,c}=row,owned=qty(x.k)>0,name=x.name||x.r+' '+(x.i+1),p=make('div','binder-pocket'+(owned?'':' missing-slot'));
+ p.dataset.card=x.k;const flip=make('button','binder-flip');flip.type='button';flip.setAttribute('aria-label','Flip card: '+name);flip.setAttribute('aria-pressed','false');
+ const front=make('span','binder-face binder-front'),back=make('span','binder-face binder-back');front.setAttribute('aria-hidden','true');back.setAttribute('aria-hidden','true');
+ if(owned){front.append(binderImage(x));if(cfg.holo)front.append(make('span','holo-shine'));}else{front.append(make('span','missing-silhouette','♡'),make('span','missing-label','Missing'))}
+ const badge=make('span','binder-rarity',x.r);front.append(badge);back.append(make('span','back-emblem',cfg.symbol),make('strong','back-title',name),make('span','back-rarity',x.r),make('span','back-code',displayCode(x)),make('span','back-series',c.name),make('span','back-quantity',owned?qty(x.k)+' owned':'Not collected'));
+ flip.append(front,back);flip.onclick=()=>{const yes=flip.classList.toggle('flipped');flip.setAttribute('aria-pressed',String(yes));flip.setAttribute('aria-label',(yes?'Show front: ':'Flip card: ')+name)};
+ const nameEl=make('div','binder-card-name',name);nameEl.title=name;p.append(flip,nameEl,make('div','binder-code',x.code||x.r));
+ const actions=make('div','binder-actions');
+ if(owned){actions.append(makeFavoriteButton(x));const source=make('a','binder-source','Source ↗');source.href=x.url||SOURCE;source.target='_blank';source.rel='noopener noreferrer';source.setAttribute('aria-label','View source card: '+name);actions.append(source)}
+ else{const b=make('button','binder-add','+ Add');b.type='button';b.setAttribute('aria-label','Add to collection: '+name);b.onclick=()=>change(()=>addCopy(x),'Added to your collection');const w=!!state[x.k+'|wish'],star=make('button','binder-wish',w?'♥ Wishlisted':'♡ Wishlist');star.type='button';star.setAttribute('aria-label',(w?'Remove from wishlist: ':'Add to wishlist: ')+name);star.setAttribute('aria-pressed',String(w));star.onclick=()=>change(()=>{if(w)delete state[x.k+'|wish'];else state[x.k+'|wish']=true},w?'Removed from wishlist':'Added to wishlist');actions.append(b,star)}
+ p.append(actions);
+ if(binderEditing&&binderMode==='owned'&&owned){
+  p.draggable=true;p.classList.add('arrangeable');const controls=make('div','binder-move'),prev=make('button','', '← Earlier'),next=make('button','','Later →');prev.type=next.type='button';prev.disabled=position===0;next.disabled=position>=rows.length-1;prev.setAttribute('aria-label','Move earlier: '+name);next.setAttribute('aria-label','Move later: '+name);
+  prev.onclick=()=>moveBinderCard(x.k,rows[position-1]?.x.k,Math.floor((position-1)/cfg.size));next.onclick=()=>moveBinderCard(x.k,rows[position+1]?.x.k,Math.floor((position+1)/cfg.size));controls.append(prev,next);p.append(controls);
+  p.ondragstart=e=>{binderDragKey=x.k;e.dataTransfer.setData('text/plain',x.k);e.dataTransfer.effectAllowed='move';p.classList.add('dragging')};p.ondragend=()=>{binderDragKey='';p.classList.remove('dragging');document.querySelectorAll('.drop-target').forEach(el=>el.classList.remove('drop-target'))};p.ondragover=e=>{if(binderDragKey&&binderDragKey!==x.k){e.preventDefault();e.dataTransfer.dropEffect='move';p.classList.add('drop-target')}};p.ondragleave=()=>p.classList.remove('drop-target');p.ondrop=e=>{e.preventDefault();p.classList.remove('drop-target');if(binderDragKey)moveBinderCard(binderDragKey,x.k,Math.floor(position/cfg.size));binderDragKey=''};
+ }
+ return p;
+}
+function renderInteractiveBinder(root,groups,count){
+ const cfg=binderConfig();byId('binderName').textContent=cfg.name;byId('binderCover').dataset.cover=cfg.cover;byId('binderEmblem').textContent=cfg.symbol;byId('binderOwnedCount').textContent=fmt(totals().owned)+' collected · '+fmt(favoriteRows().length)+' favorites';
+ byId('binderView').value=binderMode;byId('binderSize').value=String(cfg.size);const arrange=byId('binderArrange');arrange.disabled=binderMode!=='owned';arrange.textContent=binderEditing?'Done arranging':'Arrange cards';arrange.setAttribute('aria-pressed',String(binderEditing));byId('arrangeHint').hidden=!binderEditing;
+ const base=groups.flatMap(g=>g.visible.map(x=>({x,c:g.c}))),rows=binderMode==='owned'&&(sortMode==='default'||binderEditing)?sortedBySavedOrder(base,state['meta|binderOrder']):base;
+ const size=cfg.size,pages=Math.ceil(rows.length/size);binderPage=Math.max(0,Math.min(Math.max(0,pages-1),binderPage));byId('binderPageText').textContent=pages?'Page '+(binderPage+1)+' of '+pages:'Page 0 of 0';byId('binderPrev').disabled=binderPage===0;byId('binderNext').disabled=binderPage>=pages-1;
+ const jump=byId('binderJump');jump.max=String(Math.max(1,pages));jump.value=String(pages?binderPage+1:1);jump.disabled=pages<2;
+ const board=make('div','binder-book');board.dataset.cover=cfg.cover;
+ const page=make('div','binder-page');if(binderDirection){page.classList.add('turn-'+binderDirection);binderDirection=''}const binder=make('div','binder interactive-binder');binder.dataset.pockets=String(size);binder.dataset.holo=cfg.holo?'on':'off';
+ const label=make('div','binder-page-caption');label.append(make('span','',binderMode==='favorites'?'Favorite cards':binderMode==='checklist'?'Collection checklist':'Collected cards'),make('span','',pages?'Page '+(binderPage+1):'Empty binder'));page.append(label);
+ const batch=rows.slice(binderPage*size,binderPage*size+size);batch.forEach((x,i)=>binder.append(renderInteractivePocket(x,rows,binderPage*size+i,cfg)));
+ for(let i=batch.length;i<size;i++){const slot=make('div','binder-empty-pocket');slot.setAttribute('aria-hidden','true');slot.append(make('span','','♡'));binder.append(slot)}
+ if(!count){const msg=make('div','binder-empty-message');msg.append(make('strong','',binderMode==='favorites'?'No favorites yet':'No cards on this page'),make('p','muted',binderMode==='favorites'?'Star any collected card to add it to your favorite display.':'Add cards in Browse, or choose Full checklist to view missing slots.'));const b=make('button','secondary',binderMode==='favorites'?'View collected cards':'Browse cards');b.onclick=()=>{if(binderMode==='favorites'){binderMode='owned';binderPage=0;renderLibrary()}else navigate('browse')};msg.append(b);page.append(msg)}else page.append(binder);
+ if(count)page.addEventListener('touchstart',e=>{if(binderEditing||e.touches.length!==1||e.target.closest('button,a,input,select'))return;binderGesture=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
+ page.addEventListener('touchend',e=>{const s=binderGesture;binderGesture=null;if(!s||binderEditing||!e.changedTouches.length)return;const dx=e.changedTouches[0].clientX-s[0],dy=e.changedTouches[0].clientY-s[1];if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.6){if(dx<0&&binderPage<pages-1)turnBinder(1);if(dx>0&&binderPage>0)turnBinder(-1)}},{passive:true});
+ page.addEventListener('touchcancel',()=>{binderGesture=null},{passive:true});board.append(page);root.append(board);
+ const footer=make('div','binder-footer');footer.append(make('span','muted',count?fmt(Math.min(count,binderPage*size+1))+'–'+fmt(Math.min(count,(binderPage+1)*size))+' of '+fmt(count)+' cards':''));if(count){const prev=make('button','secondary','‹ Previous'),next=make('button','secondary','Next ›');prev.disabled=binderPage===0;next.disabled=binderPage>=pages-1;prev.onclick=()=>turnBinder(-1);next.onclick=()=>turnBinder(1);footer.append(prev,next)}root.append(footer);
+}
+byId('binderCustomize').onclick=coverDialog;byId('settingsBinderCustomize').onclick=coverDialog;
+byId('binderView').onchange=()=>{binderMode=byId('binderView').value;binderEditing=false;binderPage=0;renderLibrary()};
+byId('binderSize').onchange=()=>{const size=Number(byId('binderSize').value);binderPage=0;change(()=>{state['meta|binder']={...binderConfig(),size}},'Binder layout saved')};
+byId('binderArrange').onclick=()=>{if(binderMode!=='owned')return;binderEditing=!binderEditing;if(binderEditing){sortMode='default';byId('raritySort').value='default';write(KEY+'_rarity_sort',sortMode)}renderLibrary()};
+byId('binderJump').onchange=()=>{const val=Math.max(1,Math.min(Number(byId('binderJump').max)||1,Math.floor(Number(byId('binderJump').value)||1)));binderDirection=val-1>binderPage?'forward':'back';binderPage=val-1;renderLibrary()};
+byId('openFavorites').onclick=openFavoriteBinder;byId('settingsFavorites').onclick=openFavoriteBinder;
+byId('backgroundPattern').onchange=()=>updateTheme({pattern:byId('backgroundPattern').value});byId('backgroundMotion').onchange=()=>updateTheme({backgroundMotion:byId('backgroundMotion').checked});byId('reduceMotion').onchange=()=>updateTheme({reduceMotion:byId('reduceMotion').checked});
+
 refreshScanMode();applyTheme();
 const requested=new URLSearchParams(location.search).get('view');if(views.includes(requested))view=requested;
 renderCurrent();loadCatalog();initAuth();
